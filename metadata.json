@@ -1,0 +1,6 @@
+{
+  "name": "FixBench - Mobile Repair & IC Reference",
+  "description": "Offline-first smartphone repair, IC pinout, and GR diode-mode reference bench app with Malayalam & English support, job sheets, and spare parts pricing.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

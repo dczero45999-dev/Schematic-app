@@ -1,0 +1,696 @@
+import React, { useState, useMemo, useRef } from 'react';
+import { HardwareSolution, Language, SolutionFaultType } from '../../types';
+import { translations } from '../../i18n/translations';
+import { compressImage } from '../../utils/imageCompressor';
+import { saveHardwareSolutions } from '../../utils/storage';
+import {
+  AndroidLogo,
+  SamsungLogo,
+  XiaomiLogo,
+  VivoLogo,
+  OnePlusLogo,
+  MotorolaLogo,
+  PixelLogo,
+} from '../BrandLogos';
+import { ComplaintDiagrams } from './ComplaintDiagrams';
+import { BrokenTrackHub } from './BrokenTrackHub';
+import {
+  Search,
+  Wrench,
+  Zap,
+  Activity,
+  Layers,
+  Camera,
+  Image as ImageIcon,
+  CheckCircle2,
+  AlertTriangle,
+  Info,
+  ShieldAlert,
+  ChevronDown,
+  ChevronUp,
+  Save,
+  Trash2,
+  Eye,
+  Sliders,
+  Smartphone,
+  GitFork,
+  Tv,
+} from 'lucide-react';
+
+interface HardwareSolutionsViewProps {
+  solutions: HardwareSolution[];
+  onUpdateSolutions: (newSolutions: HardwareSolution[]) => void;
+  lang: Language;
+  onOpenLightbox: (imageUrl: string, title?: string) => void;
+}
+
+export const HardwareSolutionsView: React.FC<HardwareSolutionsViewProps> = ({
+  solutions,
+  onUpdateSolutions,
+  lang,
+  onOpenLightbox,
+}) => {
+  const t = translations[lang];
+  const isMl = lang === 'ml';
+
+  const [activeSolutionsTab, setActiveSolutionsTab] = useState<'solutions' | 'diagrams' | 'broken_track'>('solutions');
+  const [selectedBrand, setSelectedBrand] = useState<string>('all');
+  const [selectedFault, setSelectedFault] = useState<string>('all');
+  const [searchQuery, setSearchQuery] = useState('');
+  const [expandedCardId, setExpandedCardId] = useState<string | null>(null);
+
+  // Editing notes state per card
+  const [editingNotes, setEditingNotes] = useState<Record<string, string>>({});
+  const [activeUploadCardId, setActiveUploadCardId] = useState<string | null>(null);
+
+  const fileInputRef = useRef<HTMLInputElement>(null);
+  const cameraInputRef = useRef<HTMLInputElement>(null);
+
+  const brandOptions = [
+    { key: 'all', label: isMl ? 'എല്ലാ ബ്രാൻഡുകളും' : 'All Brands', icon: <Layers className="w-4 h-4" /> },
+    { key: 'Samsung', label: 'Samsung', icon: <SamsungLogo className="w-4 h-3" /> },
+    { key: 'Xiaomi / Redmi / POCO', label: 'Xiaomi / Redmi / POCO', icon: <XiaomiLogo className="w-3.5 h-3.5" /> },
+    { key: 'Vivo / iQOO', label: 'Vivo / iQOO', icon: <VivoLogo className="w-4 h-3" /> },
+    { key: 'Oppo / Realme / OnePlus', label: 'Oppo / Realme / OnePlus', icon: <OnePlusLogo className="w-3.5 h-3.5" /> },
+    { key: 'Motorola', label: 'Motorola', icon: <MotorolaLogo className="w-3.5 h-3.5" /> },
+    { key: 'Google Pixel', label: 'Google Pixel', icon: <PixelLogo className="w-3.5 h-3.5" /> },
+    { key: 'Infinix / Tecno', label: 'Infinix / Tecno', icon: <AndroidLogo className="w-3.5 h-3.5" /> },
+    { key: 'Nokia / Keypad', label: 'Nokia / Keypad', icon: <Smartphone className="w-3.5 h-3.5" /> },
+  ];
+
+  const faultFilters = [
+    { key: 'all', label: isMl ? 'എല്ലാ ഫോൾട്ടുകളും' : 'All Faults' },
+    { key: 'charging', label: isMl ? 'ചാർജ്ജിംഗ് / USB' : 'Charging / USB' },
+    { key: 'light', label: isMl ? 'ഡിസ്‌പ്ലേ ലൈറ്റ്' : 'Display Light' },
+    { key: 'graphics', label: isMl ? 'ഗ്രാഫിക്സ് / MIPI' : 'Display Graphics' },
+    { key: 'touch', label: isMl ? 'ടച്ച് സ്ക്രീൻ' : 'Touch Screen' },
+    { key: 'network', label: isMl ? 'നെറ്റ്‌വർക്ക് / PA' : 'Network / PA' },
+    { key: 'sim', label: isMl ? 'സിം കാർഡ്' : 'SIM Card' },
+    { key: 'audio', label: isMl ? 'സ്പീക്കർ / മൈക്ക്' : 'Speaker / Mic' },
+    { key: 'wifi', label: isMl ? 'വൈഫൈ / ബ്ലൂടൂത്ത്' : 'Wi-Fi / BT' },
+    { key: 'camera', label: isMl ? 'ക്യാമറ' : 'Camera' },
+    { key: 'dead', label: isMl ? 'ഡെഡ് / ഷോർട്ട്' : 'Dead / Short' },
+  ];
+
+  // Filter solutions
+  const filteredSolutions = useMemo(() => {
+    const q = searchQuery.toLowerCase().trim();
+
+    return solutions.filter((sol) => {
+      // 1. Brand Filter
+      if (selectedBrand !== 'all') {
+        const matchesBrand =
+          sol.brand === selectedBrand ||
+          sol.brandGroup === selectedBrand ||
+          sol.brand.toLowerCase().includes(selectedBrand.toLowerCase()) ||
+          (sol.brandGroup && sol.brandGroup.toLowerCase().includes(selectedBrand.toLowerCase()));
+        if (!matchesBrand) return false;
+      }
+
+      // 2. Fault Category Filter
+      if (selectedFault !== 'all' && sol.faultCategory !== selectedFault) {
+        return false;
+      }
+
+      // 3. Search query
+      if (!q) return true;
+      const combined = `${sol.titleEn} ${sol.titleMl} ${sol.modelTitle} ${sol.brand} ${sol.jumperPointsEn} ${sol.keyVoltages}`.toLowerCase();
+      return combined.includes(q);
+    });
+  }, [solutions, selectedBrand, selectedFault, searchQuery]);
+
+  // Save technician notes for a solution
+  const handleSaveNotes = (solId: string) => {
+    const noteText = editingNotes[solId];
+    if (noteText === undefined) return;
+
+    const nextList = solutions.map((s) => {
+      if (s.id !== solId) return s;
+      return {
+        ...s,
+        userNotes: noteText,
+        updatedAt: new Date().toISOString(),
+      };
+    });
+
+    onUpdateSolutions(nextList);
+    saveHardwareSolutions(nextList);
+  };
+
+  // Upload Photo attachment
+  const handlePhotoUpload = async (e: React.ChangeEvent<HTMLInputElement>, isCamera: boolean) => {
+    const files = e.target.files;
+    if (!files || !files[0] || !activeUploadCardId) return;
+
+    try {
+      const base64 = await compressImage(files[0], 1000, 0.7);
+      const nextList = solutions.map((s) => {
+        if (s.id !== activeUploadCardId) return s;
+        const currentPhotos = s.photos || [];
+        return {
+          ...s,
+          photos: [base64, ...currentPhotos],
+          updatedAt: new Date().toISOString(),
+        };
+      });
+
+      onUpdateSolutions(nextList);
+      saveHardwareSolutions(nextList);
+      setActiveUploadCardId(null);
+    } catch (err) {
+      console.error('Failed to compress solution photo:', err);
+    }
+  };
+
+  // Trigger file or camera upload
+  const triggerUpload = (solId: string, isCamera: boolean) => {
+    setActiveUploadCardId(solId);
+    if (isCamera) {
+      cameraInputRef.current?.click();
+    } else {
+      fileInputRef.current?.click();
+    }
+  };
+
+  // Delete attached photo
+  const handleDeletePhoto = (solId: string, photoIdx: number) => {
+    const nextList = solutions.map((s) => {
+      if (s.id !== solId) return s;
+      const current = s.photos || [];
+      return {
+        ...s,
+        photos: current.filter((_, idx) => idx !== photoIdx),
+        updatedAt: new Date().toISOString(),
+      };
+    });
+    onUpdateSolutions(nextList);
+    saveHardwareSolutions(nextList);
+  };
+
+  // Render SVG Jumper Diagram based on fault style
+  const renderJumperDiagram = (style: string, sol: HardwareSolution) => {
+    return (
+      <div className="bg-slate-950 border border-slate-800 rounded-xl p-3 my-3 overflow-hidden shadow-inner font-mono text-[11px]">
+        <div className="flex justify-between items-center text-slate-400 mb-2 border-b border-slate-900 pb-1 font-sans">
+          <span className="font-bold text-cyan-400 flex items-center gap-1.5">
+            <Activity className="w-3.5 h-3.5" />
+            {isMl ? 'ട്രാക്ക് & ജമ്പർ റൂട്ട് മാപ്പ്' : 'PCB Jumper Trace Route Diagram'}
+          </span>
+          <span className="text-[10px] text-amber-400 font-mono">
+            {isMl ? 'സ്റ്റാൻഡേർഡ് റഫറൻസ്' : 'Standard Reference Template'}
+          </span>
+        </div>
+
+        <svg viewBox="0 0 540 140" className="w-full h-auto select-none">
+          <defs>
+            <linearGradient id="traceGrad" x1="0%" y1="0%" x2="100%" y2="0%">
+              <stop offset="0%" stopColor="#38bdf8" />
+              <stop offset="100%" stopColor="#f59e0b" />
+            </linearGradient>
+            <filter id="glow">
+              <feGaussianBlur stdDeviation="2" result="coloredBlur" />
+              <feMerge>
+                <feMergeNode in="coloredBlur" />
+                <feMergeNode in="SourceGraphic" />
+              </feMerge>
+            </filter>
+          </defs>
+
+          {/* PCB Base */}
+          <rect x="5" y="5" width="530" height="130" rx="10" fill="#0b1120" stroke="#1e293b" strokeWidth="1.5" />
+
+          {/* Block 1: Origin (Connector Pad / Origin Point) */}
+          <rect x="25" y="35" width="110" height="70" rx="6" fill="#0f172a" stroke="#0ea5e9" strokeWidth="2" />
+          <text x="80" y="60" fill="#38bdf8" fontSize="9" fontWeight="bold" textAnchor="middle">
+            ORIGIN PAD
+          </text>
+          <text x="80" y="78" fill="#e2e8f0" fontSize="8" fontWeight="bold" textAnchor="middle">
+            {sol.faultCategory === 'charging'
+              ? 'VBUS PIN 1'
+              : sol.faultCategory === 'light'
+              ? 'ANODE PIN'
+              : sol.faultCategory === 'touch'
+              ? 'TOUCH VDD'
+              : sol.faultCategory === 'audio'
+              ? 'SPK+ PAD'
+              : 'TEST POINT A'}
+          </text>
+          <circle cx="130" cy="70" r="5" fill="#f59e0b" stroke="#ffffff" strokeWidth="1.5" />
+
+          {/* Jumper Wire Curve (Yellow/Gold Glowing Cable) */}
+          <path
+            d="M 130 70 C 180 20, 200 20, 250 70"
+            fill="none"
+            stroke="#f59e0b"
+            strokeWidth="3"
+            filter="url(#glow)"
+            strokeDasharray="4,2"
+          />
+          <text x="190" y="32" fill="#fde047" fontSize="8" fontWeight="bold" textAnchor="middle">
+            0.02mm JUMPER
+          </text>
+
+          {/* Block 2: Intermediate Fuse / Coil / Diode */}
+          <rect x="235" y="45" width="90" height="50" rx="6" fill="#1e293b" stroke="#10b981" strokeWidth="1.5" />
+          <circle cx="240" cy="70" r="5" fill="#f59e0b" stroke="#ffffff" strokeWidth="1.5" />
+          <text x="280" y="68" fill="#a7f3d0" fontSize="8" fontWeight="bold" textAnchor="middle">
+            {sol.faultCategory === 'charging'
+              ? 'OVP / DIODE'
+              : sol.faultCategory === 'light'
+              ? 'BOOST COIL'
+              : sol.faultCategory === 'audio'
+              ? 'FILTER COIL'
+              : 'FILTER BEAD'}
+          </text>
+          <circle cx="320" cy="70" r="5" fill="#06b6d4" stroke="#ffffff" strokeWidth="1.5" />
+
+          {/* Jumper Continuation */}
+          <path
+            d="M 320 70 C 350 110, 380 110, 410 70"
+            fill="none"
+            stroke="#06b6d4"
+            strokeWidth="2.5"
+            filter="url(#glow)"
+          />
+          <text x="365" y="112" fill="#67e8f9" fontSize="8" fontWeight="bold" textAnchor="middle">
+            BYPASS TRACK
+          </text>
+
+          {/* Block 3: Destination IC / Capacitor Input */}
+          <rect x="405" y="35" width="115" height="70" rx="6" fill="#164e63" stroke="#06b6d4" strokeWidth="2" />
+          <circle cx="410" cy="70" r="5" fill="#06b6d4" stroke="#ffffff" strokeWidth="1.5" />
+          <text x="462" y="60" fill="#a5f3fc" fontSize="9" fontWeight="bold" textAnchor="middle">
+            DESTINATION
+          </text>
+          <text x="462" y="78" fill="#ffffff" fontSize="8" fontWeight="bold" textAnchor="middle">
+            {sol.faultCategory === 'charging'
+              ? 'PMIC / PMI632'
+              : sol.faultCategory === 'light'
+              ? 'DRIVER IC'
+              : sol.faultCategory === 'touch'
+              ? 'TOUCH CONTROLLER'
+              : sol.faultCategory === 'audio'
+              ? 'AUDIO PA IC'
+              : 'POWER IC PIN'}
+          </text>
+        </svg>
+
+        <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-1 text-[11px] text-slate-300 pt-1 border-t border-slate-900 font-sans">
+          <span className="text-cyan-300 font-bold">{isMl ? sol.jumperPointsMl : sol.jumperPointsEn}</span>
+          <span className="font-mono text-emerald-400 font-bold">{sol.expectedGR}</span>
+        </div>
+      </div>
+    );
+  };
+
+  return (
+    <div className="space-y-6">
+      {/* Hidden File / Camera Inputs */}
+      <input
+        ref={fileInputRef}
+        type="file"
+        accept="image/*"
+        onChange={(e) => handlePhotoUpload(e, false)}
+        className="hidden"
+      />
+      <input
+        ref={cameraInputRef}
+        type="file"
+        accept="image/*"
+        capture="environment"
+        onChange={(e) => handlePhotoUpload(e, true)}
+        className="hidden"
+      />
+
+      {/* Top Banner & Header */}
+      <div className="bg-slate-900 border border-slate-800 rounded-xl p-5 shadow-lg space-y-4">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div className="flex items-center gap-2.5">
+            <span className="p-2.5 rounded-xl bg-gradient-to-br from-amber-500/20 to-orange-500/10 border border-amber-500/40 text-amber-400">
+              <Wrench className="w-5 h-5" />
+            </span>
+            <div>
+              <h2 className="text-xl font-bold text-white tracking-tight">
+                {isMl ? 'ഹാർഡ്‌വെയർ സൊല്യൂഷൻസ് & ജമ്പർ ഹബ്ബ്' : 'Hardware Solutions & Jumper Hub'}
+              </h2>
+              <p className="text-xs text-slate-400 mt-0.5">
+                {isMl
+                  ? 'ആൻഡ്രോയിഡ് & കീപാഡ് ട്രാക്ക് ലൈനുകൾ, ബൈപ്പാസ് ജമ്പറുകൾ, വോൾട്ടേജുകൾ, ബെഞ്ച് മാനദണ്ഡങ്ങൾ'
+                  : 'Android & Keypad phone jumper routes, trace maps, bypass schematics, and standard bench reference templates'}
+              </p>
+            </div>
+          </div>
+
+          {/* Quick Search Input */}
+          <div className="relative w-full sm:w-72">
+            <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+            <input
+              type="text"
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              placeholder={isMl ? 'മോഡൽ, തകരാർ, ലൈൻ തിരയുക...' : 'Search model, fault, rail...'}
+              className="w-full bg-slate-950 border border-slate-800 rounded-lg pl-9 pr-3 py-1.5 text-xs text-slate-100 placeholder-slate-500 focus:outline-none focus:border-cyan-500 transition"
+            />
+          </div>
+        </div>
+
+        {/* Standard Bench Disclaimer Banner (MANDATORY REQUIREMENT) */}
+        <div className="p-3.5 rounded-xl bg-amber-950/40 border border-amber-800/80 text-xs text-amber-200 flex items-start gap-3">
+          <ShieldAlert className="w-4 h-4 text-amber-400 shrink-0 mt-0.5" />
+          <div>
+            <strong className="text-amber-300 block mb-0.5 font-bold uppercase tracking-wider text-[11px]">
+              {isMl ? 'ബെഞ്ച് റഫറൻസ് മുന്നറിയിപ്പ് (Bench Disclaimer)' : 'Standard Bench Reference Disclaimer'}
+            </strong>
+            <p className="leading-relaxed">
+              {t.solutionsDisclaimer}
+            </p>
+          </div>
+        </div>
+
+        {/* Sub-Tabs: 1. Solutions Cards | 2. Visual Circuit Flow (SVG) | 3. Broken Track & Jumper Hub */}
+        <div className="flex items-center gap-2 overflow-x-auto pb-1 scrollbar-none pt-2 border-t border-slate-800">
+          <button
+            onClick={() => setActiveSolutionsTab('solutions')}
+            className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap transition ${
+              activeSolutionsTab === 'solutions'
+                ? 'bg-amber-600 text-white shadow'
+                : 'bg-slate-950 text-slate-400 hover:text-white border border-slate-800'
+            }`}
+          >
+            <Wrench className="w-3.5 h-3.5" />
+            <span>{isMl ? '1. സൊല്യൂഷൻസ് ലിസ്റ്റ്' : '1. Hardware Solutions'}</span>
+          </button>
+
+          <button
+            onClick={() => setActiveSolutionsTab('diagrams')}
+            className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap transition ${
+              activeSolutionsTab === 'diagrams'
+                ? 'bg-cyan-600 text-white shadow'
+                : 'bg-slate-950 text-slate-400 hover:text-white border border-slate-800'
+            }`}
+          >
+            <Zap className="w-3.5 h-3.5" />
+            <span>{isMl ? '2. സർക്യൂട്ട് ഫ്ലോ ഡയഗ്രംസ്' : '2. Circuit Flow Diagrams'}</span>
+          </button>
+
+          <button
+            onClick={() => setActiveSolutionsTab('broken_track')}
+            className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap transition ${
+              activeSolutionsTab === 'broken_track'
+                ? 'bg-emerald-600 text-white shadow'
+                : 'bg-slate-950 text-slate-400 hover:text-white border border-slate-800'
+            }`}
+          >
+            <GitFork className="w-3.5 h-3.5" />
+            <span>{isMl ? '3. ബ്രോക്കൺ ട്രാക്ക് & ജമ്പർ ഹബ്ബ്' : '3. Broken Track & Jumper Hub'}</span>
+          </button>
+        </div>
+
+        {/* Brand Filter Row (Only in solutions cards view) */}
+        {activeSolutionsTab === 'solutions' && (
+          <>
+            <div className="flex items-center gap-1.5 overflow-x-auto pb-1 scrollbar-none border-t border-slate-800 pt-3">
+              {brandOptions.map((brand) => {
+                const isBrandActive = selectedBrand === brand.key;
+                return (
+                  <button
+                    key={brand.key}
+                    onClick={() => setSelectedBrand(brand.key)}
+                    className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap transition ${
+                      isBrandActive
+                        ? 'bg-cyan-500/20 text-cyan-300 border border-cyan-500/50 shadow-sm'
+                        : 'bg-slate-950 text-slate-400 hover:text-white border border-slate-800'
+                    }`}
+                  >
+                    {brand.icon}
+                    <span>{brand.label}</span>
+                  </button>
+                );
+              })}
+            </div>
+
+            {/* Fault Category Filter Row */}
+            <div className="flex items-center gap-1.5 overflow-x-auto pb-1 scrollbar-none">
+              {faultFilters.map((fault) => {
+                const isFaultActive = selectedFault === fault.key;
+                return (
+                  <button
+                    key={fault.key}
+                    onClick={() => setSelectedFault(fault.key)}
+                    className={`px-2.5 py-1 rounded text-[11px] font-semibold whitespace-nowrap transition ${
+                      isFaultActive
+                        ? 'bg-amber-600 text-white shadow'
+                        : 'bg-slate-950 text-slate-400 hover:text-slate-200 border border-slate-800'
+                    }`}
+                  >
+                    {fault.label}
+                  </button>
+                );
+              })}
+            </div>
+          </>
+        )}
+      </div>
+
+      {/* Render Complaint Flow Diagrams if active */}
+      {activeSolutionsTab === 'diagrams' && (
+        <ComplaintDiagrams lang={lang} />
+      )}
+
+      {/* Render Broken Track Hub if active */}
+      {activeSolutionsTab === 'broken_track' && (
+        <BrokenTrackHub lang={lang} />
+      )}
+
+      {/* Solutions Cards Grid */}
+      {activeSolutionsTab === 'solutions' && (
+        <div className="space-y-4">
+          <div className="flex items-center justify-between text-xs text-slate-400 px-1">
+            <span>
+              {isMl ? 'ലഭ്യമായ സൊല്യൂഷനുകൾ' : 'Available Hardware Solutions'}:{' '}
+              <strong className="text-white">{filteredSolutions.length}</strong>
+            </span>
+          </div>
+
+          {filteredSolutions.length === 0 ? (
+            <div className="bg-slate-900 border border-slate-800 rounded-xl p-8 text-center text-slate-400 text-xs space-y-3">
+              <p>{isMl ? 'തിരഞ്ഞ ഫോൾട്ടുകൾ കണ്ടെത്താനായില്ല.' : 'No matching hardware solutions found for selected filters.'}</p>
+              <button
+                onClick={() => {
+                  setSelectedBrand('all');
+                  setSelectedFault('all');
+                  setSearchQuery('');
+                }}
+                className="px-3.5 py-1.5 rounded-lg bg-cyan-600 hover:bg-cyan-500 text-white text-xs font-semibold shadow transition"
+              >
+                {isMl ? 'ഫിൽട്ടറുകൾ പുനഃസ്ഥാപിക്കുക (Reset All Filters)' : 'Reset All Filters'}
+              </button>
+            </div>
+          ) : (
+          filteredSolutions.map((sol) => {
+            const isExpanded = expandedCardId === sol.id || filteredSolutions.length === 1;
+
+            return (
+              <div
+                key={sol.id}
+                className="bg-slate-900 border border-slate-800 hover:border-slate-700/80 rounded-xl overflow-hidden shadow-lg transition"
+              >
+                {/* Card Header Bar */}
+                <div
+                  onClick={() => setExpandedCardId(isExpanded ? null : sol.id)}
+                  className="p-4 sm:p-5 flex items-center justify-between gap-3 cursor-pointer bg-slate-900/90 hover:bg-slate-850 transition"
+                >
+                  <div className="flex items-center gap-3">
+                    <span className="p-2 rounded-lg bg-slate-950 border border-slate-800 text-amber-400">
+                      <Wrench className="w-4 h-4" />
+                    </span>
+                    <div>
+                      <div className="flex items-center gap-2 flex-wrap">
+                        <span className="text-[10px] font-mono px-2 py-0.5 rounded bg-slate-950 border border-slate-700 text-cyan-300 font-bold uppercase">
+                          {sol.brand} · {sol.modelTitle}
+                        </span>
+                        <span className="text-[10px] font-mono px-2 py-0.5 rounded bg-amber-950 border border-amber-800 text-amber-300 font-bold uppercase">
+                          {sol.faultCategory}
+                        </span>
+                      </div>
+                      <h3 className="text-base font-bold text-white mt-1">
+                        {isMl ? sol.titleMl : sol.titleEn}
+                      </h3>
+                    </div>
+                  </div>
+
+                  <div className="flex items-center gap-2">
+                    <button
+                      className="p-1.5 rounded-lg bg-slate-950 text-slate-400 hover:text-white transition"
+                      title={isExpanded ? 'Collapse' : 'Expand'}
+                    >
+                      {isExpanded ? <ChevronUp className="w-4 h-4" /> : <ChevronDown className="w-4 h-4" />}
+                    </button>
+                  </div>
+                </div>
+
+                {/* Collapsible Content */}
+                {isExpanded && (
+                  <div className="p-4 sm:p-5 border-t border-slate-800 bg-slate-950/40 space-y-4">
+                    {/* Symptoms description */}
+                    <div className="p-3 rounded-lg bg-slate-950 border border-slate-800 text-xs">
+                      <span className="text-slate-400 block font-bold mb-1">
+                        {isMl ? 'ലക്ഷണങ്ങൾ & ഫോൾട്ട് അവസ്ഥ:' : 'Symptoms & Diagnostic Condition:'}
+                      </span>
+                      <p className="text-slate-200 leading-relaxed">
+                        {isMl ? sol.symptomsMl : sol.symptomsEn}
+                      </p>
+                    </div>
+
+                    {/* Voltages and Expected GR Pill bar */}
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs font-mono">
+                      <div className="p-2.5 rounded-lg bg-slate-900 border border-slate-800">
+                        <span className="text-[10px] text-slate-400 block uppercase font-sans font-bold">
+                          {isMl ? 'പ്രധാന വോൾട്ടേജുകൾ' : 'Operating Voltages'}
+                        </span>
+                        <span className="text-emerald-400 font-bold block mt-0.5 truncate">
+                          {sol.keyVoltages}
+                        </span>
+                      </div>
+                      <div className="p-2.5 rounded-lg bg-slate-900 border border-slate-800">
+                        <span className="text-[10px] text-slate-400 block uppercase font-sans font-bold">
+                          {isMl ? 'ഡയോഡ് മോഡ് വാല്യൂ' : 'Expected Diode Readings'}
+                        </span>
+                        <span className="text-cyan-400 font-bold block mt-0.5 truncate">
+                          {sol.expectedGR}
+                        </span>
+                      </div>
+                    </div>
+
+                    {/* Step-by-Step Jumper & Tracing Instructions */}
+                    <div className="space-y-2">
+                      <h4 className="text-xs font-bold text-slate-300 uppercase tracking-wider flex items-center gap-1.5">
+                        <CheckCircle2 className="w-4 h-4 text-emerald-400" />
+                        <span>{isMl ? 'ഘട്ടം ഘട്ടമായുള്ള ജമ്പർ പരിശോധനാ രീതി' : 'Step-by-Step Tracing & Jumper Steps'}</span>
+                      </h4>
+
+                      <div className="space-y-1.5">
+                        {(isMl ? sol.stepsMl : sol.stepsEn).map((step, idx) => (
+                          <div
+                            key={idx}
+                            className="p-2.5 rounded-lg bg-slate-900 border border-slate-800/80 text-xs text-slate-200 leading-relaxed"
+                          >
+                            {step}
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+
+                    {/* Inline SVG Jumper Diagram */}
+                    {renderJumperDiagram(sol.diagramStyle, sol)}
+
+                    {/* Photo Attachments & Camera Section */}
+                    <div className="space-y-2 pt-2 border-t border-slate-800">
+                      <div className="flex items-center justify-between">
+                        <span className="text-xs font-bold text-slate-300 flex items-center gap-1.5">
+                          <ImageIcon className="w-4 h-4 text-purple-400" />
+                          <span>
+                            {isMl ? 'യഥാർത്ഥ റിപ്പയർ ഫോട്ടോകൾ' : 'Real Repair / Microscope Attachments'} ({sol.photos?.length || 0}):
+                          </span>
+                        </span>
+
+                        <div className="flex items-center gap-2">
+                          <button
+                            onClick={() => triggerUpload(sol.id, true)}
+                            className="flex items-center gap-1 px-2.5 py-1 rounded bg-slate-900 hover:bg-slate-800 border border-slate-700 text-slate-300 text-xs font-medium transition"
+                            title={t.takePhoto}
+                          >
+                            <Camera className="w-3.5 h-3.5 text-cyan-400" />
+                            <span className="hidden sm:inline">{isMl ? 'ക്യാമറ' : 'Camera'}</span>
+                          </button>
+                          <button
+                            onClick={() => triggerUpload(sol.id, false)}
+                            className="flex items-center gap-1 px-2.5 py-1 rounded bg-slate-900 hover:bg-slate-800 border border-slate-700 text-slate-300 text-xs font-medium transition"
+                            title={t.addCustomPhoto}
+                          >
+                            <ImageIcon className="w-3.5 h-3.5 text-purple-400" />
+                            <span>{isMl ? 'ഫോട്ടോ ചേർക്കുക' : 'Upload'}</span>
+                          </button>
+                        </div>
+                      </div>
+
+                      {/* Photo Thumbnails */}
+                      {sol.photos && sol.photos.length > 0 ? (
+                        <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 pt-1">
+                          {sol.photos.map((photo, pIdx) => (
+                            <div
+                              key={pIdx}
+                              onClick={() => onOpenLightbox(photo, `${sol.modelTitle} - Real Repair Photo #${pIdx + 1}`)}
+                              className="relative group rounded-lg overflow-hidden border border-slate-800 bg-slate-950 aspect-video cursor-pointer hover:border-cyan-500 transition"
+                            >
+                              <img src={photo} alt="Repair" className="w-full h-full object-cover" />
+                              <div className="absolute inset-0 bg-black/50 opacity-0 group-hover:opacity-100 flex items-center justify-between p-2 transition">
+                                <Eye className="w-4 h-4 text-white" />
+                                <button
+                                  onClick={(e) => {
+                                    e.stopPropagation();
+                                    handleDeletePhoto(sol.id, pIdx);
+                                  }}
+                                  className="p-1 rounded bg-red-600 text-white"
+                                  title="Delete photo"
+                                >
+                                  <Trash2 className="w-3 h-3" />
+                                </button>
+                              </div>
+                            </div>
+                          ))}
+                        </div>
+                      ) : (
+                        <p className="text-[11px] text-slate-500 italic">
+                          {isMl ? 'ഫോട്ടോകൾ ഒന്നും ചേർത്തിട്ടില്ല. ക്യാമറ വഴി അറ്റാച്ച് ചെയ്യാം.' : 'No photos attached yet. You can capture microscope photos and save them offline.'}
+                        </p>
+                      )}
+                    </div>
+
+                    {/* Technician Bench Notes (LocalStorage Editable) */}
+                    <div className="space-y-1.5 pt-2 border-t border-slate-800">
+                      <div className="flex items-center justify-between">
+                        <span className="text-xs font-bold text-slate-300">
+                          {isMl ? 'ടെക്നീഷ്യൻ ബെഞ്ച് കുറിപ്പുകൾ' : 'Technician Notes & Bench Observation'}:
+                        </span>
+                        <button
+                          onClick={() => handleSaveNotes(sol.id)}
+                          className="flex items-center gap-1 px-3 py-1 rounded bg-cyan-600 hover:bg-cyan-500 text-white text-xs font-semibold shadow transition"
+                        >
+                          <Save className="w-3.5 h-3.5" />
+                          <span>{t.saveNotes}</span>
+                        </button>
+                      </div>
+
+                      <textarea
+                        rows={2}
+                        value={
+                          editingNotes[sol.id] !== undefined
+                            ? editingNotes[sol.id]
+                            : sol.userNotes || ''
+                        }
+                        onChange={(e) =>
+                          setEditingNotes((prev) => ({
+                            ...prev,
+                            [sol.id]: e.target.value,
+                          }))
+                        }
+                        placeholder={
+                          isMl
+                            ? 'നിങ്ങൾ റിപ്പയർ ചെയ്ത രീതി, യഥാർത്ഥ ഡയോഡ് റീഡിംഗ്, പാർട്ട് നമ്പർ എന്നിവ രേഖപ്പെടുത്തുക...'
+                            : 'Record actual board rev, diode drops observed, or customer notes...'
+                        }
+                        className="w-full bg-slate-950 border border-slate-800 rounded-lg p-2.5 text-xs text-slate-200 placeholder-slate-600 focus:outline-none focus:border-cyan-500 transition"
+                      />
+                    </div>
+                  </div>
+                )}
+              </div>
+            );
+          })
+        )}
+      </div>
+      )}
+    </div>
+  );
+};
