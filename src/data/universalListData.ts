@@ -1,7 +1,7 @@
 import { UniversalEntry, UniversalFolderId } from '../types';
 
 export const INITIAL_UNIVERSAL_ENTRIES: UniversalEntry[] = [
-    // 1. Combo / Folder / Display
+  // 1. Combo / Folder / Display
   // --- Existing Common Combo Groups ---
   {
     id: 'uni-combo-1',
@@ -54,7 +54,195 @@ export const INITIAL_UNIVERSAL_ENTRIES: UniversalEntry[] = [
     updatedAt: new Date().toISOString(),
   },
 
-  // --- HONOR ---
+  // --- iQOO / Vivo (Combo) ---
+  {
+    id: 'uni-combo-vivo-1',
+    folderId: 'combo',
+    groupCode: 'VIVO-Y20-Y21-SERIES',
+    compatibleModels: 'Vivo Y20, Y20i, Y20G, Y20A, Y20T, Y20s, Y20s G, Y12s, Y12A, Y12G, Y15s, Y15A, Y11s, Y21 (2021), Y21a, Y21s, Y21T, Y21e, Y21G, Y33s, Y33T, Y33e, Y3s, Y01, Y02, Y02s, Y02t, Y16',
+    price: 0,
+    notes: 'Brand: Vivo / iQOO | Universal Folder / Display / Combo',
+    createdAt: new Date().toISOString(),
+    updatedAt: new Date().toISOString(),
+  },
+  {
+    id: 'uni-combo-vivo-2',
+    folderId: 'combo',
+    groupCode: 'VIVO-Y91-Y93-SERIES',
+    compatibleModels: 'Vivo Y90, Y91, Y91i, Y91C, Y93, Y93s, Y95, Y1s, Vivo U1, Y3, Y11 (2019), Y12, Y15, Y17',
+    price: 0,
+    notes: 'Brand: Vivo / iQOO | Universal Folder / Display / Combo',
+    createdAt: new Date().toISOString(),
+    updatedAt: new Date().toISOString(),
+  },
+  {
+    id: 'uni-combo-vivo-3',
+    folderId: 'combo',
+    groupCode: 'VIVO-Y71-SERIES',
+    compatibleModels: 'Vivo Y71, Y71i, Y71s, V7',
+    price: 0,
+    notes: 'Brand: Vivo / iQOO | Normal LCD Display Combo List',
+    createdAt: new Date().toISOString(),
+    updatedAt: new Date().toISOString(),
+  },
+  {
+    id: 'uni-combo-vivo-4',
+    folderId: 'combo',
+    groupCode: 'VIVO-Z1-PRO-SERIES',
+    compatibleModels: 'Vivo Z1 Pro, Z1x, Z5x, V15',
+    price: 0,
+    notes: 'Brand: Vivo / iQOO | Universal Display Combo List',
+    createdAt: new Date().toISOString(),
+    updatedAt: new Date().toISOString(),
+  },
+  {
+    id: 'uni-combo-vivo-5',
+    folderId: 'combo',
+    groupCode: 'VIVO-T1-IQOO-Z6',
+    compatibleModels: 'Vivo T1 5G, Y75 5G, iQOO Z6 5G, iQOO Z6 Lite 5G, Vivo Y55 5G, Y55s 5G',
+    price: 0,
+    notes: 'Brand: Vivo / iQOO | 5G Series Display Combo',
+    createdAt: new Date().toISOString(),
+    updatedAt: new Date().toISOString(),
+  },
+
+  // --- Samsung (Combo) ---
+  {
+    id: 'uni-combo-sam-1',
+    folderId: 'combo',
+    groupCode: 'SAM-A20S-M11-SERIES',
+    compatibleModels: 'Samsung A20s (SM-A207), M11 (SM-M115), F11, A02 (SM-A022), A02s (SM-A025), A03 (SM-A035), A03s (SM-A037), A04, A04e, M02, M02s, F02s, F04, A12 (SM-A125), M12 (SM-M127), F12 (SM-F127)',
+    price: 0,
+    notes: 'Brand: Samsung | Universal Notch LCD Combo List',
+    createdAt: new Date().toISOString(),
+    updatedAt: new Date().toISOString(),
+  },
+  {
+    id: 'uni-combo-sam-2',
+    folderId: 'combo',
+    groupCode: 'SAM-A14-M14-F14',
+    compatibleModels: 'Samsung Galaxy A14 5G, Galaxy M14 5G, Galaxy F14 5G',
+    price: 0,
+    notes: 'Brand: Samsung | PLS LCD 90Hz V-notch Universal Combo',
+    createdAt: new Date().toISOString(),
+    updatedAt: new Date().toISOString(),
+  },
+  {
+    id: 'uni-combo-sam-3',
+    folderId: 'combo',
+    groupCode: 'SAM-A11-M11-HOLE',
+    compatibleModels: 'Samsung A11, M11 (Side Punch-Hole Camera)',
+    price: 0,
+    notes: 'Brand: Samsung | Side Punch-Hole Camera Display',
+    createdAt: new Date().toISOString(),
+    updatedAt: new Date().toISOString(),
+  },
+  {
+    id: 'uni-combo-sam-4',
+    folderId: 'combo',
+    groupCode: 'SAM-A20-A30-A50',
+    compatibleModels: 'Samsung A20, A30, A30s, A50, A50s, M30, M30s, M21, M31',
+    price: 0,
+    notes: 'Brand: Samsung | Universal AMOLED / Incell Folder',
+    createdAt: new Date().toISOString(),
+    updatedAt: new Date().toISOString(),
+  },
+
+  // --- Motorola (Combo) ---
+  {
+    id: 'uni-combo-moto-1',
+    folderId: 'combo',
+    groupCode: 'MOTO-E7-SERIES',
+    compatibleModels: 'Moto E7, Moto E7 Power, Moto E7i',
+    price: 0,
+    notes: 'Brand: Motorola | Universal Display Combo',
+    createdAt: new Date().toISOString(),
+    updatedAt: new Date().toISOString(),
+  },
+  {
+    id: 'uni-combo-moto-2',
+    folderId: 'combo',
+    groupCode: 'MOTO-G40-G60',
+    compatibleModels: 'Moto G40, Moto G40 Fusion, Moto G60',
+    price: 0,
+    notes: 'Brand: Motorola | Universal Display Combo',
+    createdAt: new Date().toISOString(),
+    updatedAt: new Date().toISOString(),
+  },
+  {
+    id: 'uni-combo-moto-3',
+    folderId: 'combo',
+    groupCode: 'MOTO-E22-E32',
+    compatibleModels: 'Moto E22, Moto E22i, Moto E32, Moto E32s',
+    price: 0,
+    notes: 'Brand: Motorola | Universal Display Combo',
+    createdAt: new Date().toISOString(),
+    updatedAt: new Date().toISOString(),
+  },
+  {
+    id: 'uni-combo-moto-4',
+    folderId: 'combo',
+    groupCode: 'MOTO-G13-G23-G53',
+    compatibleModels: 'Moto G13, Moto G23, Moto E13, Moto G53, Moto G73',
+    price: 0,
+    notes: 'Brand: Motorola | Punch-Hole LCD Display Screen',
+    createdAt: new Date().toISOString(),
+    updatedAt: new Date().toISOString(),
+  },
+
+  // --- iPhone (Combo) ---
+  {
+    id: 'uni-combo-ip-1',
+    folderId: 'combo',
+    groupCode: 'IPHONE-6-SERIES',
+    compatibleModels: 'iPhone 6 (A1586), iPhone 6s',
+    price: 0,
+    notes: 'Brand: Apple iPhone | Standard Display Combo',
+    createdAt: new Date().toISOString(),
+    updatedAt: new Date().toISOString(),
+  },
+  {
+    id: 'uni-combo-ip-2',
+    folderId: 'combo',
+    groupCode: 'IPHONE-7-8-PLUS',
+    compatibleModels: 'iPhone 7 Plus, iPhone 8 Plus',
+    price: 0,
+    notes: 'Brand: Apple iPhone | Universal Plus Display',
+    createdAt: new Date().toISOString(),
+    updatedAt: new Date().toISOString(),
+  },
+  {
+    id: 'uni-combo-ip-3',
+    folderId: 'combo',
+    groupCode: 'IPHONE-X-XS-MAX',
+    compatibleModels: 'iPhone XS Max, iPhone 11 Pro Max',
+    price: 0,
+    notes: 'Brand: Apple iPhone | OLED / Incell Screen',
+    createdAt: new Date().toISOString(),
+    updatedAt: new Date().toISOString(),
+  },
+  {
+    id: 'uni-combo-ip-4',
+    folderId: 'combo',
+    groupCode: 'IPHONE-12-12PRO',
+    compatibleModels: 'iPhone 12, iPhone 12 Pro',
+    price: 0,
+    notes: 'Brand: Apple iPhone | Identical 6.1 inch Display',
+    createdAt: new Date().toISOString(),
+    updatedAt: new Date().toISOString(),
+  },
+  {
+    id: 'uni-combo-ip-5',
+    folderId: 'combo',
+    groupCode: 'IPHONE-13PRO-14',
+    compatibleModels: 'iPhone 13, iPhone 13 Pro, iPhone 14',
+    price: 0,
+    notes: 'Brand: Apple iPhone | Universal 6.1 inch Series',
+    createdAt: new Date().toISOString(),
+    updatedAt: new Date().toISOString(),
+  },
+
+  // --- HONOR (Combo) ---
   {
     id: 'uni-combo-honor-1',
     folderId: 'combo',
@@ -216,7 +404,7 @@ export const INITIAL_UNIVERSAL_ENTRIES: UniversalEntry[] = [
     updatedAt: new Date().toISOString(),
   },
 
-  // --- M HORSE ---
+  // --- M HORSE (Combo) ---
   {
     id: 'uni-combo-mhorse-1',
     folderId: 'combo',
@@ -268,7 +456,7 @@ export const INITIAL_UNIVERSAL_ENTRIES: UniversalEntry[] = [
     updatedAt: new Date().toISOString(),
   },
 
-  // --- ALCATEL ---
+  // --- ALCATEL (Combo) ---
   {
     id: 'uni-combo-alcatel-1',
     folderId: 'combo',
@@ -280,7 +468,7 @@ export const INITIAL_UNIVERSAL_ENTRIES: UniversalEntry[] = [
     updatedAt: new Date().toISOString(),
   },
 
-  // --- SNEXIAN ---
+  // --- SNEXIAN (Combo) ---
   {
     id: 'uni-combo-snexian-1',
     folderId: 'combo',
@@ -312,7 +500,7 @@ export const INITIAL_UNIVERSAL_ENTRIES: UniversalEntry[] = [
     updatedAt: new Date().toISOString(),
   },
 
-  // --- BLACKZONE ---
+  // --- BLACKZONE (Combo) ---
   {
     id: 'uni-combo-blackzone-1',
     folderId: 'combo',
@@ -324,7 +512,7 @@ export const INITIAL_UNIVERSAL_ENTRIES: UniversalEntry[] = [
     updatedAt: new Date().toISOString(),
   },
 
-  // --- VILLAON ---
+  // --- VILLAON (Combo) ---
   {
     id: 'uni-combo-villaon-1',
     folderId: 'combo',
@@ -336,7 +524,7 @@ export const INITIAL_UNIVERSAL_ENTRIES: UniversalEntry[] = [
     updatedAt: new Date().toISOString(),
   },
 
-  // --- NOKIA ---
+  // --- NOKIA (Combo) ---
   {
     id: 'uni-combo-nokia-1',
     folderId: 'combo',
@@ -397,7 +585,6 @@ export const INITIAL_UNIVERSAL_ENTRIES: UniversalEntry[] = [
     createdAt: new Date().toISOString(),
     updatedAt: new Date().toISOString(),
   },
-
 
   // 2. Battery List (Xiaomi / Realme / Oppo / OnePlus / Vivo / Samsung / Keypad)
   // --- Xiaomi / Redmi / POCO ---
@@ -999,189 +1186,8 @@ export const INITIAL_UNIVERSAL_ENTRIES: UniversalEntry[] = [
     groupCode: 'MID-REDMI-NOTE10',
     compatibleModels: 'Redmi Note 10 4G (Sunny), POCO M5s',
     price: 480,
-    notes: 'Shares identical frame dimensions and speaker chamber.',
-    createdAt: new Date().toISOString(),
-    updatedAt: new Date().toISOString(),
-  },
-
-  // 5. Power / Volume Flex
-  {
-    id: 'uni-flex-1',
-    folderId: 'flex',
-    groupCode: 'SW-RN7-SERIES',
-    compatibleModels: 'Redmi Note 7, Redmi Note 7 Pro, Redmi Note 7S',
-    price: 65,
-    notes: 'Internal metal dome switch strip with Volume +/- and Power tracks.',
-    createdAt: new Date().toISOString(),
-    updatedAt: new Date().toISOString(),
-  },
-  {
-    id: 'uni-flex-2',
-    folderId: 'flex',
-    groupCode: 'SW-SAM-A10S',
-    compatibleModels: 'Samsung Galaxy A10s, Galaxy A20s, Galaxy M01s',
-    price: 60,
-    notes: 'Side contact spring type key ribbon. Quick 5-minute install.',
-    createdAt: new Date().toISOString(),
-    updatedAt: new Date().toISOString(),
-  },
-  {
-    id: 'uni-flex-3',
-    folderId: 'flex',
-    groupCode: 'SW-VIVO-Y11/Y12',
-    compatibleModels: 'Vivo Y11 (2019), Vivo Y12, Vivo Y15, Vivo Y17',
-    price: 55,
-    notes: 'Power on/off switch flex with adhesive backing.',
-    createdAt: new Date().toISOString(),
-    updatedAt: new Date().toISOString(),
-  },
-
-  // 6. Charging Subboards (CCB)
-  {
-    id: 'uni-sub-1',
-    folderId: 'subboard',
-    groupCode: 'CCB-RN8-TYPE-C',
-    compatibleModels: 'Redmi Note 8 (2019), Redmi Note 8T',
-    price: 240,
-    notes: 'Complete sub-board with Type-C, digital mic, and fast-charge IC.',
-    createdAt: new Date().toISOString(),
-    updatedAt: new Date().toISOString(),
-  },
-  {
-    id: 'uni-sub-2',
-    folderId: 'subboard',
-    groupCode: 'CCB-VIVO-Y20',
-    compatibleModels: 'Vivo Y20, Y20i, Y20G, Y12s, Y20A',
-    price: 220,
-    notes: 'Micro-USB CCB with mic and loudspeaker contact fingers.',
-    createdAt: new Date().toISOString(),
-    updatedAt: new Date().toISOString(),
-  },
-  {
-    id: 'uni-sub-3',
-    folderId: 'subboard',
-    groupCode: 'CCB-SAM-A125F',
-    compatibleModels: 'Galaxy A12 (SM-A125), Galaxy A02s (SM-A025)',
-    price: 250,
-    notes: 'Type-C sub-board. Always verify rev number (e.g. M125F vs A125F).',
-    createdAt: new Date().toISOString(),
-    updatedAt: new Date().toISOString(),
-  },
-
-  // 7. Mainflex / Charging Flex
-  {
-    id: 'uni-mflex-1',
-    folderId: 'mainflex',
-    groupCode: 'MF-RN9-PRO',
-    compatibleModels: 'Redmi Note 9S, Redmi Note 9 Pro, Redmi Note 9 Pro Max, POCO M2 Pro',
-    price: 180,
-    notes: 'Motherboard to Sub-Board Bridge Flex. Wide VBUS tracks for 33W.',
-    createdAt: new Date().toISOString(),
-    updatedAt: new Date().toISOString(),
-  },
-  {
-    id: 'uni-mflex-2',
-    folderId: 'mainflex',
-    groupCode: 'MF-SAM-A51',
-    compatibleModels: 'Galaxy A51 (SM-A515F), Galaxy M31s',
-    price: 190,
-    notes: 'Interconnect strip. If phone shows thermometer warning icon, replace flex.',
-    createdAt: new Date().toISOString(),
-    updatedAt: new Date().toISOString(),
-  },
-  {
-    id: 'uni-mflex-3',
-    folderId: 'mainflex',
-    groupCode: 'MF-REALME-5/5I',
-    compatibleModels: 'Realme 5, Realme 5i, Realme 5s, Realme C3',
-    price: 160,
-    notes: 'Carries charging voltage, D+/D- data, and bottom mic return audio.',
-    createdAt: new Date().toISOString(),
-    updatedAt: new Date().toISOString(),
-  },
-
-  // 8. Ringerbox / Loudspeaker
-  {
-    id: 'uni-spk-1',
-    folderId: 'ringer',
-    groupCode: 'SPK-REDMI-9-SERIES',
-    compatibleModels: 'Redmi 9, Redmi 9A, Redmi 9C, Redmi 9 Prime, POCO C3, POCO M2',
-    price: 120,
-    notes: 'Universal bottom ringer enclosure box. High-clarity audio replacement.',
-    createdAt: new Date().toISOString(),
-    updatedAt: new Date().toISOString(),
-  },
-  {
-    id: 'uni-spk-2',
-    folderId: 'ringer',
-    groupCode: 'SPK-SAM-A10S/A20S',
-    compatibleModels: 'Samsung Galaxy A10s, Galaxy A20s, Galaxy M01s',
-    price: 130,
-    notes: 'Bottom speaker chamber with integrated antenna traces.',
-    createdAt: new Date().toISOString(),
-    updatedAt: new Date().toISOString(),
-  },
-  {
-    id: 'uni-spk-3',
-    folderId: 'ringer',
-    groupCode: 'SPK-VIVO-Y11/Y12/Y15',
-    compatibleModels: 'Vivo Y11, Vivo Y12, Vivo Y15, Vivo Y17, Vivo U10',
-    price: 110,
-    notes: 'Original impedance 8 ohms. Restores distorted or crackling ringtone.',
+    notes: 'Shares identical frame dimensions and speaker cutouts.',
     createdAt: new Date().toISOString(),
     updatedAt: new Date().toISOString(),
   },
 ];
-
-const LOCAL_STORAGE_KEY = 'fixbench_universal_list';
-
-export function getStoredUniversalEntries(): UniversalEntry[] {
-  try {
-    const raw = localStorage.getItem(LOCAL_STORAGE_KEY);
-    if (!raw) {
-      localStorage.setItem(LOCAL_STORAGE_KEY, JSON.stringify(INITIAL_UNIVERSAL_ENTRIES));
-      return INITIAL_UNIVERSAL_ENTRIES;
-    }
-    const parsed = JSON.parse(raw);
-    if (Array.isArray(parsed) && parsed.length > 0) {
-      // Merge with INITIAL_UNIVERSAL_ENTRIES so new battery models are added into existing localStorage
-      const existingKeySet = new Set<string>();
-      parsed.forEach((entry: UniversalEntry) => {
-        if (entry.id) existingKeySet.add(entry.id);
-        const normCode = (entry.groupCode || '').replace(/[^a-zA-Z0-9]/g, '').toLowerCase();
-        if (normCode) existingKeySet.add(`${entry.folderId}-${normCode}`);
-      });
-
-      const merged = [...parsed];
-      let hasNew = false;
-      for (const initial of INITIAL_UNIVERSAL_ENTRIES) {
-        const normCode = (initial.groupCode || '').replace(/[^a-zA-Z0-9]/g, '').toLowerCase();
-        const key1 = initial.id;
-        const key2 = `${initial.folderId}-${normCode}`;
-        if (!existingKeySet.has(key1) && !existingKeySet.has(key2)) {
-          merged.push(initial);
-          existingKeySet.add(key1);
-          existingKeySet.add(key2);
-          hasNew = true;
-        }
-      }
-
-      if (hasNew) {
-        localStorage.setItem(LOCAL_STORAGE_KEY, JSON.stringify(merged));
-      }
-      return merged;
-    }
-    return INITIAL_UNIVERSAL_ENTRIES;
-  } catch (err) {
-    console.warn('Failed to parse universal list from localStorage:', err);
-    return INITIAL_UNIVERSAL_ENTRIES;
-  }
-}
-
-export function saveStoredUniversalEntries(entries: UniversalEntry[]): void {
-  try {
-    localStorage.setItem(LOCAL_STORAGE_KEY, JSON.stringify(entries));
-  } catch (err) {
-    console.error('Failed to save universal list to localStorage:', err);
-  }
-}
