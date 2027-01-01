@@ -25,6 +25,7 @@ import { JobSheetView } from './components/JobSheets/JobSheetView';
 import { RepairGuideView } from './components/RepairGuide/RepairGuideView';
 import { UniversalListView } from './components/UniversalList/UniversalListView';
 import { HardwareSolutionsView } from './components/HardwareSolutions/HardwareSolutionsView';
+import { BrandFaultGuideView } from './components/FaultGuide/BrandFaultGuideView';
 import { EasySolutionsView } from './components/EasySolutions/EasySolutionsView';
 import { KeypadPhonesView } from './components/KeypadPhones/KeypadPhonesView';
 import { ToolsMetersView } from './components/ToolsMeters/ToolsMetersView';
@@ -135,7 +136,12 @@ export default function App() {
             }}
             lang={lang}
             onOpenLightbox={handleOpenLightbox}
+            onNavigateToFaultGuide={() => setCurrentTab('fault_guide')}
           />
+        )}
+
+        {currentTab === 'fault_guide' && (
+          <BrandFaultGuideView lang={lang} />
         )}
 
         {currentTab === 'easy_solutions' && (

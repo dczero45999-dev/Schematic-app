@@ -297,5 +297,19 @@ export interface GrModelDirectoryItem {
   models: string[];
 }
 
+// Module 18: Brand-wise Fault & Solution Guide
+export interface FaultSolutionEntry {
+  id: string;
+  brand: string;
+  category: 'Android' | 'Keypad';
+  severity: 'Level 1 - Basic' | 'Level 2 - Hardware' | 'Level 3 - Chip-Level';
+  models: string;
+  complaint: string;
+  likelyCause: string;
+  solutionSteps: string[];
+  checkPoints: string;
+}
+
+
 
 

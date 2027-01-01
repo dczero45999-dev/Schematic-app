@@ -301,6 +301,7 @@ export function resetFactoryData(): void {
   saveHardwareSolutions(INITIAL_HARDWARE_SOLUTIONS);
   try {
     localStorage.removeItem('mst_gr_models_worldwide_v1');
+    localStorage.removeItem('mst_fault_solutions_v1');
     localStorage.removeItem('mst_universal_entries_v6');
     localStorage.removeItem('mst_universal_entries_v5');
     localStorage.removeItem('mst_universal_entries_v3');

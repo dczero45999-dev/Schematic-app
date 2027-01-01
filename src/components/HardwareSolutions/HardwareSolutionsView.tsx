@@ -14,6 +14,7 @@ import {
 } from '../BrandLogos';
 import { ComplaintDiagrams } from './ComplaintDiagrams';
 import { BrokenTrackHub } from './BrokenTrackHub';
+import { BrandFaultGuideView } from '../FaultGuide/BrandFaultGuideView';
 import {
   Search,
   Wrench,
@@ -35,6 +36,7 @@ import {
   Smartphone,
   GitFork,
   Tv,
+  Cpu,
 } from 'lucide-react';
 
 interface HardwareSolutionsViewProps {
@@ -42,6 +44,7 @@ interface HardwareSolutionsViewProps {
   onUpdateSolutions: (newSolutions: HardwareSolution[]) => void;
   lang: Language;
   onOpenLightbox: (imageUrl: string, title?: string) => void;
+  onNavigateToFaultGuide?: () => void;
 }
 
 export const HardwareSolutionsView: React.FC<HardwareSolutionsViewProps> = ({
@@ -49,11 +52,14 @@ export const HardwareSolutionsView: React.FC<HardwareSolutionsViewProps> = ({
   onUpdateSolutions,
   lang,
   onOpenLightbox,
+  onNavigateToFaultGuide,
 }) => {
   const t = translations[lang];
   const isMl = lang === 'ml';
 
-  const [activeSolutionsTab, setActiveSolutionsTab] = useState<'solutions' | 'diagrams' | 'broken_track'>('solutions');
+  const [activeSolutionsTab, setActiveSolutionsTab] = useState<
+    'solutions' | 'brand_faults' | 'diagrams' | 'broken_track'
+  >('solutions');
   const [selectedBrand, setSelectedBrand] = useState<string>('all');
   const [selectedFault, setSelectedFault] = useState<string>('all');
   const [searchQuery, setSearchQuery] = useState('');
@@ -382,6 +388,18 @@ export const HardwareSolutionsView: React.FC<HardwareSolutionsViewProps> = ({
           </button>
 
           <button
+            onClick={() => setActiveSolutionsTab('brand_faults')}
+            className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap transition ${
+              activeSolutionsTab === 'brand_faults'
+                ? 'bg-rose-600 text-white shadow'
+                : 'bg-slate-950 text-slate-400 hover:text-white border border-slate-800'
+            }`}
+          >
+            <Cpu className="w-3.5 h-3.5" />
+            <span>{isMl ? '2. ബ്രാൻഡ് ഫോൾട്ട് ഗൈഡ് (ചിപ്പ്-ലെവൽ)' : '2. Brand Fault Guide (Chip-Level)'}</span>
+          </button>
+
+          <button
             onClick={() => setActiveSolutionsTab('diagrams')}
             className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap transition ${
               activeSolutionsTab === 'diagrams'
@@ -390,7 +408,7 @@ export const HardwareSolutionsView: React.FC<HardwareSolutionsViewProps> = ({
             }`}
           >
             <Zap className="w-3.5 h-3.5" />
-            <span>{isMl ? '2. സർക്യൂട്ട് ഫ്ലോ ഡയഗ്രംസ്' : '2. Circuit Flow Diagrams'}</span>
+            <span>{isMl ? '3. സർക്യൂട്ട് ഫ്ലോ ഡയഗ്രംസ്' : '3. Circuit Flow Diagrams'}</span>
           </button>
 
           <button
@@ -402,7 +420,7 @@ export const HardwareSolutionsView: React.FC<HardwareSolutionsViewProps> = ({
             }`}
           >
             <GitFork className="w-3.5 h-3.5" />
-            <span>{isMl ? '3. ബ്രോക്കൺ ട്രാക്ക് & ജമ്പർ ഹബ്ബ്' : '3. Broken Track & Jumper Hub'}</span>
+            <span>{isMl ? '4. ബ്രോക്കൺ ട്രാക്ക് & ജമ്പർ ഹബ്ബ്' : '4. Broken Track & Jumper Hub'}</span>
           </button>
         </div>
 
@@ -451,6 +469,11 @@ export const HardwareSolutionsView: React.FC<HardwareSolutionsViewProps> = ({
           </>
         )}
       </div>
+
+      {/* Render Brand Fault Guide if active */}
+      {activeSolutionsTab === 'brand_faults' && (
+        <BrandFaultGuideView lang={lang} />
+      )}
 
       {/* Render Complaint Flow Diagrams if active */}
       {activeSolutionsTab === 'diagrams' && (

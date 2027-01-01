@@ -20,12 +20,14 @@ import {
   Sparkles,
   GraduationCap,
   Folder,
+  AlertOctagon,
 } from 'lucide-react';
 
 export type MainTabType =
   | 'diode'
   | 'universal_list'
   | 'solutions'
+  | 'fault_guide'
   | 'easy_solutions'
   | 'keypad'
   | 'tools'
@@ -60,6 +62,7 @@ export const Header: React.FC<HeaderProps> = ({
     { id: 'diode', label: t.navDiode, icon: Layers },
     { id: 'universal_list', label: t.navUniversalList, icon: Folder },
     { id: 'solutions', label: t.navSolutions, icon: Cpu },
+    { id: 'fault_guide', label: t.navFaultGuide, icon: AlertOctagon },
     { id: 'easy_solutions', label: t.navEasySolutions, icon: Sparkles },
     { id: 'keypad', label: t.navKeypad, icon: Smartphone },
     { id: 'tools', label: t.navTools, icon: Sliders },
