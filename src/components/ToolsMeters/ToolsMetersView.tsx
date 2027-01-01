@@ -1,7 +1,14 @@
-import React, { useState } from 'react';
+import React, { useState, useMemo } from 'react';
 import { Language } from '../../types';
 import { translations } from '../../i18n/translations';
-import { TOOLS_METERS_DATA, ToolItem } from '../../data/toolsMetersData';
+import {
+  INITIAL_TOOLS,
+  INITIAL_HEAT_PRESETS,
+  INITIAL_TOOL_ADVICE,
+  TOOLS_METERS_DATA,
+  ToolCategory,
+  ToolItem,
+} from '../../data/toolsMetersData';
 import {
   Activity,
   Zap,
@@ -13,48 +20,120 @@ import {
   CheckCircle2,
   AlertTriangle,
   Info,
-  ChevronRight,
   ShieldAlert,
   Sliders,
   Thermometer,
+  Wrench,
+  ShieldCheck,
+  XCircle,
+  X,
+  Wind,
+  Layers,
+  Cpu,
+  Tv,
+  Binary,
+  Sparkles,
+  ExternalLink,
 } from 'lucide-react';
 
 interface ToolsMetersViewProps {
   lang: Language;
 }
 
+type MainTab = 'tools' | 'heat_presets' | 'advice' | 'simulators';
+
 export const ToolsMetersView: React.FC<ToolsMetersViewProps> = ({ lang }) => {
   const t = translations[lang];
   const isMl = lang === 'ml';
 
-  const [activeToolId, setActiveToolId] = useState<string>('tool_multimeter');
-  const [searchQuery, setSearchQuery] = useState('');
+  // Navigation state
+  const [activeTab, setActiveTab] = useState<MainTab>('tools');
 
-  // Interactive Simulator States
-  // 1. Multimeter mode simulation
+  // Tab 1: 46 Tools Directory States
+  const [selectedCategory, setSelectedCategory] = useState<ToolCategory | 'All'>('All');
+  const [toolSearch, setToolSearch] = useState('');
+
+  // Tab 2: Heat Presets States
+  const [heatSearch, setHeatSearch] = useState('');
+
+  // Tab 3: Workshop Advice States
+  const [adviceFilter, setAdviceFilter] = useState<'All' | 'Do' | 'Avoid'>('All');
+
+  // Tab 4: Interactive Simulator States
+  const [activeMeterId, setActiveMeterId] = useState<string>('tool_multimeter');
   const [meterMode, setMeterMode] = useState<'diode' | 'voltage' | 'continuity' | 'resistance' | 'capacitance'>('diode');
-
-  // 2. DC Power Supply simulation
   const [dcState, setDcState] = useState<'dead' | 'short' | 'pmic_stuck' | 'cpu_stuck' | 'normal'>('normal');
-
-  // 3. USB Tester simulation
   const [usbState, setUsbState] = useState<'dead' | 'fake' | 'normal_5v' | 'qc_9v' | 'pd_12v'>('qc_9v');
-
-  // 4. SMD Station target
   const [smdTarget, setSmdTarget] = useState<'glue' | 'fpc' | 'mic' | 'smd' | 'shield' | 'bga' | 'cpu_cut' | 'cpu_lift'>('bga');
 
-  const activeTool = TOOLS_METERS_DATA.find((t) => t.id === activeToolId) || TOOLS_METERS_DATA[0];
+  const activeMeter = TOOLS_METERS_DATA.find((m) => m.id === activeMeterId) || TOOLS_METERS_DATA[0];
 
-  const toolIcons: Record<string, React.ReactNode> = {
-    tool_multimeter: <Activity className="w-4 h-4 text-cyan-400" />,
-    tool_power_supply: <Zap className="w-4 h-4 text-amber-400" />,
-    tool_usb_meter: <Gauge className="w-4 h-4 text-emerald-400" />,
-    tool_smd_station: <Flame className="w-4 h-4 text-rose-400" />,
-    tool_oscilloscope: <Radio className="w-4 h-4 text-purple-400" />,
-    tool_thermal_rosin: <Eye className="w-4 h-4 text-indigo-400" />,
+  const categoryList: (ToolCategory | 'All')[] = [
+    'All',
+    'Diagnostics',
+    'Soldering & Rework',
+    'Opening & Prep',
+    'OCA & Display Refurb',
+    'Software & Flashing',
+    'Consumables & Safety',
+  ];
+
+  const categoryIcons: Record<ToolCategory, React.ReactNode> = {
+    Diagnostics: <Activity className="w-3.5 h-3.5 text-cyan-400" />,
+    'Soldering & Rework': <Flame className="w-3.5 h-3.5 text-amber-400" />,
+    'Opening & Prep': <Wrench className="w-3.5 h-3.5 text-blue-400" />,
+    'OCA & Display Refurb': <Tv className="w-3.5 h-3.5 text-purple-400" />,
+    'Software & Flashing': <Binary className="w-3.5 h-3.5 text-emerald-400" />,
+    'Consumables & Safety': <ShieldCheck className="w-3.5 h-3.5 text-rose-400" />,
   };
 
-  // DC Power state specs
+  const categoryBadgeColors: Record<ToolCategory, string> = {
+    Diagnostics: 'bg-cyan-950/80 border-cyan-800 text-cyan-300',
+    'Soldering & Rework': 'bg-amber-950/80 border-amber-800 text-amber-300',
+    'Opening & Prep': 'bg-blue-950/80 border-blue-800 text-blue-300',
+    'OCA & Display Refurb': 'bg-purple-950/80 border-purple-800 text-purple-300',
+    'Software & Flashing': 'bg-emerald-950/80 border-emerald-800 text-emerald-300',
+    'Consumables & Safety': 'bg-rose-950/80 border-rose-800 text-rose-300',
+  };
+
+  // Filtered Tools
+  const filteredTools = useMemo(() => {
+    return INITIAL_TOOLS.filter((tool) => {
+      const matchesCategory = selectedCategory === 'All' || tool.category === selectedCategory;
+      const query = toolSearch.toLowerCase().trim();
+      if (!query) return matchesCategory;
+
+      const matchesSearch =
+        tool.name.toLowerCase().includes(query) ||
+        tool.usage.toLowerCase().includes(query) ||
+        tool.advisableTip.toLowerCase().includes(query) ||
+        (tool.examples && tool.examples.toLowerCase().includes(query)) ||
+        tool.category.toLowerCase().includes(query);
+
+      return matchesCategory && matchesSearch;
+    });
+  }, [selectedCategory, toolSearch]);
+
+  // Filtered Heat Presets
+  const filteredPresets = useMemo(() => {
+    const q = heatSearch.toLowerCase().trim();
+    if (!q) return INITIAL_HEAT_PRESETS;
+    return INITIAL_HEAT_PRESETS.filter(
+      (p) =>
+        p.task.toLowerCase().includes(q) ||
+        p.notes.toLowerCase().includes(q) ||
+        p.hotAirTemp.toLowerCase().includes(q) ||
+        p.ironTemp.toLowerCase().includes(q)
+    );
+  }, [heatSearch]);
+
+  // Filtered Advice
+  const filteredAdvice = useMemo(() => {
+    if (adviceFilter === 'All') return INITIAL_TOOL_ADVICE;
+    return INITIAL_TOOL_ADVICE.filter((a) => a.type === adviceFilter);
+  }, [adviceFilter]);
+
+  // Meter Presets definitions for simulator
   const dcPresets = {
     dead: {
       voltage: '4.20 V',
@@ -103,7 +182,6 @@ export const ToolsMetersView: React.FC<ToolsMetersViewProps> = ({ lang }) => {
     },
   };
 
-  // USB Tester Presets
   const usbPresets = {
     dead: {
       volts: '5.08 V',
@@ -147,912 +225,884 @@ export const ToolsMetersView: React.FC<ToolsMetersViewProps> = ({ lang }) => {
     },
   };
 
-  // SMD station presets
-  const smdPresets = {
-    glue: {
-      temp: '85°C - 95°C',
-      air: 'N/A (Hot Plate)',
-      nozzle: 'Silicone Mat',
-      alloy: 'None',
-      nameEn: 'Screen Glue & Battery Adhesive',
-      nameMl: 'ഡിസ്‌പ്ലേ ഗ്ലൂ & ബാറ്ററി സെപ്പറേഷൻ',
-      cautionEn: 'Do not exceed 100°C on LCD panels to protect backlight polarization.',
-      cautionMl: 'എൽ.സി.ഡി ഡിസ്പ്ലേകളിൽ 100°C-ൽ കൂടരുത്; ബാക്ക്‌ലൈറ്റ് കേടാകും.',
-    },
-    fpc: {
-      temp: '260°C - 280°C',
-      air: 'Airflow 2 - 3 (Low)',
-      nozzle: '6mm Straight',
-      alloy: '138°C Low-Melt Paste',
-      nameEn: 'Plastic FPC Connectors',
-      nameMl: 'പ്ലാസ്റ്റിക് കണക്ടറുകൾ',
-      cautionEn: 'Heat primarily from board underside to prevent melting plastic pins.',
-      cautionMl: 'പ്ലാസ്റ്റിക് ഉരുകിപ്പോകാതിരിക്കാൻ അടിവശത്ത് നിന്ന് ചൂടാക്കുക.',
-    },
-    mic: {
-      temp: '270°C - 290°C',
-      air: 'Airflow 2 (Very Gentle)',
-      nozzle: '6mm Straight',
-      alloy: '138°C or 183°C',
-      nameEn: 'Digital SMD Microphones',
-      nameMl: 'ഡിജിറ്റൽ മൈക്രോഫോണുകൾ',
-      cautionEn: 'Cover sound hole with Kapton tape; avoid liquid flux entering hole.',
-      cautionMl: 'മൈക്കിന്റെ ഹോളിലേക്ക് ഫ്ലക്സോ ചൂടോ കയറാതെ കാപ്റ്റൺ ടേപ്പ് ഒട്ടിക്കുക.',
-    },
-    smd: {
-      temp: '310°C - 330°C',
-      air: 'Airflow 2 - 3',
-      nozzle: '4mm Bent',
-      alloy: '183°C Leaded Solder',
-      nameEn: 'Small SMD Resistors & Capacitors (0201/0402)',
-      nameMl: 'ചെറിയ SMD കപ്പാസിറ്ററുകളും റെസിസ്റ്ററുകളും',
-      cautionEn: 'Keep airflow low so adjacent microscopic components do not fly off PCB.',
-      cautionMl: 'അടുത്തുള്ള ചെറിയ കമ്പോണന്റുകൾ പറന്നുപോകാതിരിക്കാൻ എയർഫ്ലോ കുറച്ച് വെയ്ക്കുക.',
-    },
-    shield: {
-      temp: '350°C - 380°C',
-      air: 'Airflow 5 - 6 (High)',
-      nozzle: '10mm Large',
-      alloy: 'Low-Melt Alloy on Joint Corners',
-      nameEn: 'Metal RF Shields & Cans',
-      nameMl: 'മെറ്റൽ ഷീൽഡുകൾ നീക്കം ചെയ്യൽ',
-      cautionEn: 'Never pry cold; wait for perimeter alloy to liquefy completely.',
-      cautionMl: 'തനിയെ ഉരുകുന്നതിന് മുമ്പ് ബലം പ്രയോഗിച്ച് വലിക്കരുത്.',
-    },
-    bga: {
-      temp: '335°C - 355°C',
-      air: 'Airflow 3 - 4',
-      nozzle: '6mm or 8mm Straight',
-      alloy: '183°C Reballing Paste',
-      nameEn: 'Standard BGA ICs (Audio, Wi-Fi, PMIC)',
-      nameMl: 'സാധാരണ BGA ഐ.സികൾ (പവർ, ഓഡിയോ, വൈഫൈ)',
-      cautionEn: 'Nudge gently; when IC self-centers on solder balls, lift cleanly.',
-      cautionMl: 'ട്വീസർ കൊണ്ട് തട്ടുമ്പോൾ ഐ.സി തിരികെ സെന്ററിലേക്ക് സ്പ്രിംഗ് ചെയ്താൽ ഉയർത്താം.',
-    },
-    cpu_cut: {
-      temp: '220°C - 240°C',
-      air: 'Airflow 3',
-      nozzle: '4mm Bent 45°',
-      alloy: 'N/A (Glue Scraping)',
-      nameEn: 'CPU Underfill Glue Cleaning',
-      nameMl: 'സി.പിയു ബ്ലാക്ക് ഗ്ലൂ ക്ലീനിംഗ്',
-      cautionEn: 'Keep blade angled at 30°; do not gouge outer PCB copper tracks.',
-      cautionMl: 'ബ്ലേഡ് 30° ചെരിച്ച് പിടിക്കുക; ബോർഡിലെ ട്രാക്കുകൾ വരഞ്ഞുപൊട്ടരുത്.',
-    },
-    cpu_lift: {
-      temp: '345°C - 365°C',
-      air: 'Airflow 4 - 5',
-      nozzle: '8mm Straight',
-      alloy: '183°C Solder Wire',
-      nameEn: 'Underfilled CPU / eMMC Separation',
-      nameMl: 'സി.പിയു & മെമ്മറി ചിപ്പ് വേർപെടുത്തൽ',
-      cautionEn: 'Slide 0.05mm blade gently beneath corner; never apply vertical prying force.',
-      cautionMl: '0.05mm ബ്ലേഡ് ഒരു കോർണറിലൂടെ പതുക്കെ കയറ്റുക; ഒരിക്കലും മുകളിലേക്ക് വലിക്കരുത്.',
-    },
+  const toolIcons: Record<string, React.ReactNode> = {
+    tool_multimeter: <Activity className="w-4 h-4 text-cyan-400" />,
+    tool_power_supply: <Zap className="w-4 h-4 text-amber-400" />,
+    tool_usb_meter: <Gauge className="w-4 h-4 text-emerald-400" />,
+    tool_smd_station: <Flame className="w-4 h-4 text-rose-400" />,
+    tool_oscilloscope: <Radio className="w-4 h-4 text-purple-400" />,
+    tool_thermal_rosin: <Eye className="w-4 h-4 text-indigo-400" />,
   };
-
-  const [toolsSubTab, setToolsSubTab] = useState<'instruments' | 'heat_chart'>('instruments');
 
   return (
     <div className="space-y-6">
-      {/* Top Header Banner with Sub-tab Switcher */}
+      {/* Top Header Banner with 4 Sub-Tabs */}
       <div className="bg-slate-900 border border-slate-800 rounded-xl p-5 shadow-lg space-y-4">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-          <div>
-            <div className="flex items-center gap-2">
-              <span className="p-2 rounded-lg bg-cyan-950/80 border border-cyan-800 text-cyan-400">
-                <Sliders className="w-5 h-5" />
-              </span>
-              <div>
+        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+          <div className="flex items-center gap-3">
+            <span className="p-2.5 rounded-lg bg-cyan-950/90 border border-cyan-800 text-cyan-400 shadow-inner">
+              <Sliders className="w-6 h-6" />
+            </span>
+            <div>
+              <div className="flex items-center gap-2">
                 <h2 className="text-xl font-bold text-white tracking-tight">
-                  {isMl ? 'ടൂൾസ് & താപനില ഗൈഡ്' : 'Tools & Heat Settings Master Guide'}
+                  {isMl ? 'വർക്ക്‌ഷോപ്പ് ടൂൾസ് & താപനില ഗൈഡ്' : 'Mobile Workshop Tools & Rework Suite'}
                 </h2>
-                <p className="text-xs text-slate-400 mt-0.5">
-                  {isMl
-                    ? 'മൾട്ടിമീറ്റർ, ഡിസി പവർ സപ്ലൈ, യു.എസ്.ബി മീറ്റർ, SMD കൃത്യമായ ഹീറ്റ് & എയർഫ്ലോ ചാർട്ട്'
-                    : 'Interactive operation guide, waveforms, current draw sequences, and exact bench heat settings'}
-                </p>
+                <span className="text-[10px] font-mono px-2 py-0.5 rounded bg-cyan-950 border border-cyan-800 text-cyan-300 font-bold uppercase tracking-wider">
+                  Android & Keypad Benchmark
+                </span>
               </div>
+              <p className="text-xs text-slate-400 mt-1">
+                {isMl
+                  ? '46 പ്രൊഫഷണൽ ഉപകരണങ്ങൾ, SMD താപനില ക്രമീകരണങ്ങൾ, ലാബ് സുരക്ഷാ നിയമങ്ങൾ, ഇന്ററാക്ടീവ് മീറ്റർ സിമുലേറ്റർ'
+                  : '46 Professional Bench Tools, Verified SMD Heat & Airflow Presets, Workshop Protocols, and Live Diagnostic Simulators'}
+              </p>
             </div>
           </div>
 
-          {/* Sub-tab Switcher (Instruments vs Heat Settings Chart) */}
-          <div className="flex items-center gap-2 bg-slate-950 p-1 rounded-xl border border-slate-800 self-start sm:self-auto">
+          {/* 4-Sub-Tab Switcher */}
+          <div className="flex flex-wrap items-center gap-1.5 bg-slate-950 p-1.5 rounded-xl border border-slate-800">
             <button
-              onClick={() => setToolsSubTab('instruments')}
-              className={`flex items-center gap-2 px-3 py-1.5 rounded-lg text-xs font-bold transition ${
-                toolsSubTab === 'instruments'
+              onClick={() => setActiveTab('tools')}
+              className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold transition ${
+                activeTab === 'tools'
                   ? 'bg-cyan-600 text-white shadow'
-                  : 'text-slate-400 hover:text-white'
+                  : 'text-slate-400 hover:text-white hover:bg-slate-900'
               }`}
             >
-              <Activity className="w-3.5 h-3.5" />
-              <span>{isMl ? 'ഉപകരണങ്ങൾ (Instruments)' : 'Bench Instruments'}</span>
+              <Wrench className="w-3.5 h-3.5" />
+              <span>{isMl ? '46 ഉപകരണങ്ങൾ (Tools)' : '46 Pro Tools'}</span>
+              <span className="text-[10px] px-1.5 py-0.2 rounded-full bg-slate-900/80 font-mono text-cyan-200 ml-0.5">
+                46
+              </span>
             </button>
+
             <button
-              onClick={() => setToolsSubTab('heat_chart')}
-              className={`flex items-center gap-2 px-3 py-1.5 rounded-lg text-xs font-bold transition ${
-                toolsSubTab === 'heat_chart'
+              onClick={() => setActiveTab('heat_presets')}
+              className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold transition ${
+                activeTab === 'heat_presets'
                   ? 'bg-rose-600 text-white shadow'
-                  : 'text-slate-400 hover:text-white'
+                  : 'text-slate-400 hover:text-white hover:bg-slate-900'
               }`}
             >
               <Flame className="w-3.5 h-3.5" />
-              <span>{isMl ? 'ഹീറ്റ് & എയർ ചാർട്ട്' : 'Heat & Airflow Chart'}</span>
+              <span>{isMl ? 'ഹീറ്റ് പ്രീസെറ്റുകൾ' : 'Heat Presets'}</span>
+              <span className="text-[10px] px-1.5 py-0.2 rounded-full bg-slate-900/80 font-mono text-rose-200 ml-0.5">
+                10
+              </span>
+            </button>
+
+            <button
+              onClick={() => setActiveTab('advice')}
+              className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold transition ${
+                activeTab === 'advice'
+                  ? 'bg-emerald-600 text-white shadow'
+                  : 'text-slate-400 hover:text-white hover:bg-slate-900'
+              }`}
+            >
+              <ShieldCheck className="w-3.5 h-3.5" />
+              <span>{isMl ? 'ബെഞ്ച് നിയമങ്ങൾ' : 'Shop Advice'}</span>
+              <span className="text-[10px] px-1.5 py-0.2 rounded-full bg-slate-900/80 font-mono text-emerald-200 ml-0.5">
+                10
+              </span>
+            </button>
+
+            <button
+              onClick={() => setActiveTab('simulators')}
+              className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold transition ${
+                activeTab === 'simulators'
+                  ? 'bg-amber-600 text-white shadow'
+                  : 'text-slate-400 hover:text-white hover:bg-slate-900'
+              }`}
+            >
+              <Activity className="w-3.5 h-3.5" />
+              <span>{isMl ? 'ലൈവ് മീറ്ററുകൾ' : 'Live Simulators'}</span>
             </button>
           </div>
         </div>
-
-        {/* Quick Tool Selector Pills (Only shown in instruments mode) */}
-        {toolsSubTab === 'instruments' && (
-          <div className="flex items-center gap-1.5 overflow-x-auto pb-1 sm:pb-0 scrollbar-none pt-2 border-t border-slate-800/80">
-            {TOOLS_METERS_DATA.map((tool) => {
-              const isSelected = activeToolId === tool.id;
-              return (
-                <button
-                  key={tool.id}
-                  onClick={() => setActiveToolId(tool.id)}
-                  className={`flex items-center gap-2 px-3 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap transition ${
-                    isSelected
-                      ? 'bg-cyan-500/20 text-cyan-300 border border-cyan-500/50 shadow-sm'
-                      : 'bg-slate-950 text-slate-400 hover:text-slate-200 border border-slate-800'
-                  }`}
-                >
-                  {toolIcons[tool.id]}
-                  <span>{isMl ? tool.titleMl.split(' ')[0] : tool.titleEn.split(' ')[0]}</span>
-                </button>
-              );
-            })}
-          </div>
-        )}
       </div>
 
-      {/* VIEW 2: HEAT & AIRFLOW QUICK CHART */}
-      {toolsSubTab === 'heat_chart' && (
-        <div className="space-y-6">
-          {/* Quick Heat Chart Table */}
-          <div className="bg-slate-900 border border-slate-800 rounded-xl p-5 shadow-xl space-y-4">
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-slate-800 pb-3">
-              <div className="flex items-center gap-2">
-                <span className="p-2 rounded-lg bg-rose-950/80 border border-rose-800 text-rose-400">
-                  <Flame className="w-4 h-4" />
-                </span>
-                <div>
-                  <h3 className="text-sm sm:text-base font-bold text-white">
-                    {isMl ? 'കൃത്യമായ ഹീറ്റ് & എയർഫ്ലോ ചാർട്ട് (Exact Heat Chart)' : 'Exact Heat & Airflow Quick Reference Chart'}
-                  </h3>
-                  <p className="text-xs text-slate-400">
-                    {isMl ? 'മൈക്രോസോൾഡറിംഗ് ജോലികൾക്കുള്ള കൃത്യമായ ഡിജിറ്റൽ സ്റ്റേഷൻ അളവുകൾ' : 'Standard bench settings for Quick 861DW, Atten, Sugon, and standard rework stations'}
-                  </p>
-                </div>
+      {/* ============================================================== */}
+      {/* TAB 1: 46 PRO TOOLS DIRECTORY                                  */}
+      {/* ============================================================== */}
+      {activeTab === 'tools' && (
+        <div className="space-y-5">
+          {/* Controls: Category Filter Chips & Search Bar */}
+          <div className="bg-slate-900 border border-slate-800 rounded-xl p-4 shadow-sm space-y-3.5">
+            <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
+              {/* Category Pills */}
+              <div className="flex items-center gap-1.5 overflow-x-auto pb-1 scrollbar-none">
+                {categoryList.map((cat) => {
+                  const isSelected = selectedCategory === cat;
+                  const count =
+                    cat === 'All'
+                      ? INITIAL_TOOLS.length
+                      : INITIAL_TOOLS.filter((t) => t.category === cat).length;
+
+                  return (
+                    <button
+                      key={cat}
+                      onClick={() => setSelectedCategory(cat)}
+                      className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap transition ${
+                        isSelected
+                          ? 'bg-cyan-500/20 text-cyan-300 border border-cyan-500/60 shadow-sm'
+                          : 'bg-slate-950 text-slate-400 hover:text-slate-200 border border-slate-800'
+                      }`}
+                    >
+                      {cat !== 'All' && categoryIcons[cat]}
+                      <span>{cat}</span>
+                      <span className="text-[10px] font-mono px-1.5 py-0.2 rounded-full bg-slate-900 border border-slate-800 text-slate-400">
+                        {count}
+                      </span>
+                    </button>
+                  );
+                })}
               </div>
-              <span className="text-[11px] font-mono px-2 py-1 rounded bg-rose-950 border border-rose-800 text-rose-300 font-bold self-start sm:self-auto">
-                PRE-CALIBRATED BENCH
-              </span>
+
+              {/* Search Bar */}
+              <div className="relative min-w-[240px]">
+                <Search className="w-4 h-4 absolute left-3 top-2.5 text-slate-400" />
+                <input
+                  type="text"
+                  value={toolSearch}
+                  onChange={(e) => setToolSearch(e.target.value)}
+                  placeholder={isMl ? 'ടൂളുകൾ, ബ്രാൻഡുകൾ തിരയുക...' : 'Search tools, specs, brands...'}
+                  className="w-full pl-9 pr-8 py-2 rounded-lg bg-slate-950 border border-slate-800 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-cyan-500/60 transition"
+                />
+                {toolSearch && (
+                  <button
+                    onClick={() => setToolSearch('')}
+                    className="absolute right-2.5 top-2.5 text-slate-500 hover:text-slate-300"
+                  >
+                    <X className="w-3.5 h-3.5" />
+                  </button>
+                )}
+              </div>
             </div>
 
-            <div className="overflow-x-auto rounded-xl border border-slate-800">
-              <table className="w-full text-left text-xs text-slate-300">
-                <thead className="bg-slate-950 text-slate-400 font-mono uppercase text-[11px] border-b border-slate-800">
-                  <tr>
-                    <th className="px-3 py-2.5">Task / Component</th>
-                    <th className="px-3 py-2.5">Target Temp (°C)</th>
-                    <th className="px-3 py-2.5">Airflow Range</th>
-                    <th className="px-3 py-2.5">Recommended Nozzle</th>
-                    <th className="px-3 py-2.5">Technique & Malayalam Bench Note</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-slate-800/60 font-sans">
-                  {[
-                    {
-                      taskEn: 'Digital SMD Microphone (Bottom / Top)',
-                      taskMl: 'ഡിജിറ്റൽ SMD മൈക്രോഫോൺ',
-                      temp: '260°C - 290°C',
-                      air: 'Air 2.0 - 3.0 (Low)',
-                      nozzle: '6mm Straight / Heat from Bottom',
-                      noteEn: 'Apply heat strictly from underside of PCB or cover sound hole with Kapton tape. Never let liquid flux enter hole.',
-                      noteMl: 'മദർബോർഡിന്റെ അടിഭാഗത്ത് നിന്ന് മാത്രം ചൂടാക്കുക; മൈക്കിന്റെ ഹോളിലേക്ക് ഫ്ലക്സോ നേരിട്ടുള്ള കാറ്റോ അടിക്കരുത്.',
-                    },
-                    {
-                      taskEn: 'Charging Port / Pin (Micro-USB / Type-C)',
-                      taskMl: 'ചാർജ്ജിംഗ് പിൻ / ടൈപ്പ്-സി സോക്കറ്റ്',
-                      temp: '300°C - 340°C',
-                      air: 'Air 4.0 - 6.0 (Medium-High)',
-                      nozzle: '8mm Straight Nozzle',
-                      noteEn: 'Pre-tin anchor legs with 183°C leaded solder wire first to drop factory 217°C melting point. Pull gently once all 4 legs melt.',
-                      noteMl: 'ആദ്യം 183°C ലെഡ് സോൾഡർ വെച്ച് ഗ്രൗണ്ട് ലെഗ്ഗുകൾ ടിൻ ചെയ്യുക. 4 ലെഗ്ഗുകളും ഉരുകുമ്പോൾ ട്വീസർ കൊണ്ട് എടുക്കുക.',
-                    },
-                    {
-                      taskEn: 'Plastic FPC Connector (Display, Batt, Camera)',
-                      taskMl: 'പ്ലാസ്റ്റിക് FPC കണക്ടറുകൾ',
-                      temp: '260°C - 290°C',
-                      air: 'Air 2.0 - 3.0 (Low)',
-                      nozzle: 'Underside PCB or Shield',
-                      noteEn: 'Never blow hot air onto plastic face from top. Heat bottom copper plane or use low-melt 138°C bismuth alloy.',
-                      noteMl: 'പ്ലാസ്റ്റിക്കിലേക്ക് മുകളിൽ നിന്ന് ചൂടടിക്കരുത്! ബോർഡിന്റെ അടിഭാഗത്ത് നിന്ന് ചൂടാക്കി മാറ്റുക.',
-                    },
-                    {
-                      taskEn: 'Small SMD Components (0201 / 0402 Caps, Resistors)',
-                      taskMl: 'ചെറിയ SMD കപ്പാസിറ്ററുകൾ, റെസിസ്റ്ററുകൾ',
-                      temp: '300°C - 330°C',
-                      air: 'Air 2.5 - 3.5 (Gentle)',
-                      nozzle: '4mm or 6mm Straight',
-                      noteEn: 'High airflow will blow away adjacent 0201 decoupling caps. Secure component with fine curved tweezers.',
-                      noteMl: 'കാറ്റ് കൂടിയാൽ അടുത്തുള്ള ചെറിയ കപ്പാസിറ്ററുകൾ പറന്നുപോകും. ഫൈൻ ട്വീസർ ഉപയോഗിച്ച് പിടിക്കുക.',
-                    },
-                    {
-                      taskEn: 'BGA ICs (Power PMIC, Audio Codec, Wi-Fi)',
-                      taskMl: 'BGA ഐ.സികൾ (PMIC, ഓഡിയോ, വൈഫൈ)',
-                      temp: '330°C - 360°C',
-                      air: 'Air 3.5 - 5.0 (Even)',
-                      nozzle: '8mm Straight Nozzle',
-                      noteEn: 'Apply Kingbo/Amtech flux. Maintain continuous circular hand motion 1.5cm above IC. Nudge edge lightly to confirm floating.',
-                      noteMl: 'സർക്കുലർ മോഷനിൽ ചൂടാക്കുക. ഐ.സിയുടെ അരികിൽ പതുക്കെ തട്ടുമ്പോൾ തിരികെ വരുന്നുണ്ടെങ്കിൽ (Float) ഇളക്കുക.',
-                    },
-                    {
-                      taskEn: 'CPU & eMMC Black Edge Glue Cutting',
-                      taskMl: 'സി.പിയു & മെമ്മറി ബ്ലാക്ക് ഗ്ലൂ കട്ടിംഗ്',
-                      temp: '220°C - 250°C',
-                      air: 'Air 3.0 - 4.0',
-                      nozzle: '4mm Angled or Thin Blade 007',
-                      noteEn: 'Low heat softens polyurethane black glue without melting internal solder balls under CPU. Never scratch motherboard copper.',
-                      noteMl: '220-250°C ചൂടിൽ ഗ്ലൂ മൃദുവാകും. ബ്ലേഡ് 30° ചെരിച്ച് പിടിക്കുക; മദർബോർഡിലെ പ്രിന്റ് വരയരുത്.',
-                    },
-                    {
-                      taskEn: 'CPU / SoC Double-Decker (CPU + RAM) Separation',
-                      taskMl: 'സി.പിയു / റാം ഡബിൾ ഡെക്കർ വേർതിരിക്കൽ (BGA)',
-                      temp: '340°C - 370°C',
-                      air: 'Air 5.0 - 6.0',
-                      nozzle: '8mm or 10mm Large Nozzle',
-                      noteEn: 'Pre-heat entire SoC zone uniformly. Insert 0.05mm ultra-thin blade corner gently once molten; never lever upward.',
-                      noteMl: 'സി.പിയു പ്രദേശം മുഴുവൻ തുല്യമായി ചൂടാക്കുക. ടിൻ ഉരുകുമ്പോൾ മാത്രം 0.05mm ബ്ലേഡ് കടത്തുക; മുകളിലേക്ക് കുത്തരുത്.',
-                    },
-                    {
-                      taskEn: 'Soldering Iron (SMD Micro-Jumpering 0.01mm)',
-                      taskMl: 'സോൾഡറിംഗ് അയൺ (മൈക്രോ ജമ്പർ 0.01mm)',
-                      temp: '320°C - 350°C',
-                      air: 'Stationary Tip (C210 / T12-I)',
-                      nozzle: 'Ultra-fine conical needle',
-                      noteEn: 'Ideal for 0.01mm insulated copper jumper wire and pad repair under microscope. Clean tip with brass wool frequently.',
-                      noteMl: 'മൈക്രോസ്കോപ്പിൽ ജമ്പർ ഇടാൻ അനുയോജ്യം. ബ്രാസ് വൂൾ ഉപയോഗിച്ച് ടിപ്പ് എപ്പോഴും വൃത്തിയായി സൂക്ഷിക്കുക.',
-                    },
-                    {
-                      taskEn: 'Soldering Iron (Heavy Ground Plane / Shield)',
-                      taskMl: 'സോൾഡറിംഗ് അയൺ (ഗ്രൗണ്ട് പ്ലേറ്റ് / ഷീൽഡ്)',
-                      temp: '350°C - 380°C',
-                      air: 'Stationary Tip (C245 / K-Knife)',
-                      nozzle: 'Chisel or Knife (K) tip',
-                      noteEn: 'Ground copper planes rapidly sink heat away. Use high-thermal mass chisel tip to avoid dry cold joints.',
-                      noteMl: 'ഗ്രൗണ്ട് കോപ്പർ പ്ലേൻ ചൂട് വലിച്ചെടുക്കും. കട്ടിയുള്ള K-ടിപ്പ് ഉപയോഗിച്ച് 360-380°C വെക്കുക.',
-                    },
-                    {
-                      taskEn: 'Screen Separator Hot Bed (Glass / OLED)',
-                      taskMl: 'സ്ക്രീൻ സെപ്പറേറ്റർ മെഷീൻ (ഗ്ലാസ് / ഒഎൽഇഡി)',
-                      temp: '80°C - 100°C',
-                      air: 'Vacuum Suction Bed',
-                      nozzle: '0.03mm Molybdenum Wire',
-                      noteEn: '80°C for OLED screens; 90°C-95°C for standard LCD glass separation. Do not let temperature sit above 100°C.',
-                      noteMl: 'OLED സ്ക്രീനുകളിൽ 80-85°C; സാധാരണ LCD-യിൽ 90-95°C. 0.03mm വയർ വെച്ച് വേർപെടുത്തുക.',
-                    },
-                  ].map((row, idx) => (
-                    <tr key={idx} className="hover:bg-slate-850/50 transition">
-                      <td className="px-3 py-2.5">
-                        <div className="font-bold text-white">{row.taskEn}</div>
-                        <div className="text-[11px] text-slate-400">{row.taskMl}</div>
-                      </td>
-                      <td className="px-3 py-2.5 font-mono font-bold text-rose-400 whitespace-nowrap">
-                        {row.temp}
-                      </td>
-                      <td className="px-3 py-2.5 font-mono text-cyan-300 whitespace-nowrap">
-                        {row.air}
-                      </td>
-                      <td className="px-3 py-2.5 text-slate-300 font-mono whitespace-nowrap">
-                        {row.nozzle}
-                      </td>
-                      <td className="px-3 py-2.5 text-slate-200">
-                        <div className="text-[11px] font-medium text-emerald-300 mb-0.5">{row.noteEn}</div>
-                        <div className="text-[11px] text-slate-400">{row.noteMl}</div>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
+            {/* Results Counter & Active Category Info */}
+            <div className="flex items-center justify-between text-[11px] text-slate-400 border-t border-slate-800/80 pt-2 px-1">
+              <span>
+                Showing <strong className="text-cyan-400 font-mono">{filteredTools.length}</strong> of{' '}
+                <strong className="text-white font-mono">{INITIAL_TOOLS.length}</strong> workshop tools
+              </span>
+              {selectedCategory !== 'All' && (
+                <span className="text-slate-500">
+                  Filtered by: <strong className="text-slate-300">{selectedCategory}</strong>
+                </span>
+              )}
             </div>
           </div>
 
-          {/* Solder Alloy Melting Points Reference */}
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-            <div className="p-4 rounded-xl bg-slate-900 border border-slate-800 space-y-2">
-              <div className="flex items-center justify-between">
-                <span className="font-mono text-xs font-bold text-cyan-400 uppercase">LOW-TEMP ALLOY</span>
-                <span className="text-xs font-mono font-black text-cyan-300 px-2 py-0.5 rounded bg-cyan-950 border border-cyan-800">
-                  138°C Melt
-                </span>
+          {/* Tools Grid (46 Tools) */}
+          {filteredTools.length === 0 ? (
+            <div className="bg-slate-900 border border-slate-800 rounded-xl p-12 text-center space-y-2">
+              <Wrench className="w-8 h-8 text-slate-600 mx-auto" />
+              <p className="text-sm font-semibold text-slate-300">No matching tools found</p>
+              <p className="text-xs text-slate-500">Try adjusting your search query or category filter</p>
+            </div>
+          ) : (
+            <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
+              {filteredTools.map((tool) => (
+                <div
+                  key={tool.id}
+                  className="bg-slate-900 border border-slate-800 hover:border-cyan-500/40 rounded-xl p-4.5 shadow-sm space-y-3 flex flex-col justify-between transition group"
+                >
+                  <div className="space-y-2.5">
+                    {/* Header: Title + Category Tag */}
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="space-y-1">
+                        <div className="flex items-center gap-1.5">
+                          <span className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-slate-950 border border-slate-800 text-slate-400 font-bold">
+                            {tool.id.toUpperCase()}
+                          </span>
+                          <span
+                            className={`text-[10px] font-mono px-2 py-0.5 rounded border font-semibold flex items-center gap-1 ${categoryBadgeColors[tool.category]}`}
+                          >
+                            {categoryIcons[tool.category]}
+                            {tool.category}
+                          </span>
+                        </div>
+                        <h3 className="text-sm font-bold text-white group-hover:text-cyan-300 transition leading-snug">
+                          {tool.name}
+                        </h3>
+                      </div>
+                    </div>
+
+                    {/* Primary Usage */}
+                    <p className="text-xs text-slate-300 leading-relaxed">
+                      {tool.usage}
+                    </p>
+
+                    {/* Popular Real-World Examples */}
+                    {tool.examples && (
+                      <div className="pt-1 flex items-center gap-1.5 text-[11px] text-slate-400 font-mono">
+                        <Sparkles className="w-3.5 h-3.5 text-amber-400 shrink-0" />
+                        <span className="text-slate-500 font-sans font-medium text-[10px]">Bench Examples:</span>
+                        <span className="text-slate-300 truncate">{tool.examples}</span>
+                      </div>
+                    )}
+                  </div>
+
+                  {/* Advisable Tip Badge */}
+                  <div className="pt-2 border-t border-slate-800/80">
+                    <div className="p-2.5 rounded-lg bg-slate-950/90 border border-slate-800/90 text-[11px] text-emerald-300 space-y-1">
+                      <div className="flex items-center gap-1 text-[10px] font-bold text-emerald-400 uppercase tracking-wider">
+                        <CheckCircle2 className="w-3 h-3" />
+                        <span>Advisable Bench Technique</span>
+                      </div>
+                      <p className="leading-relaxed text-slate-300">
+                        {tool.advisableTip}
+                      </p>
+                    </div>
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* ============================================================== */}
+      {/* TAB 2: SMD HEAT & AIRFLOW PRESET BENCHMARKS                     */}
+      {/* ============================================================== */}
+      {activeTab === 'heat_presets' && (
+        <div className="space-y-5">
+          {/* Controls: Search & Benchmark Info */}
+          <div className="bg-slate-900 border border-slate-800 rounded-xl p-4 shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div className="flex items-center gap-2">
+              <span className="p-2 rounded-lg bg-rose-950/80 border border-rose-800 text-rose-400">
+                <Flame className="w-4 h-4" />
+              </span>
+              <div>
+                <h3 className="text-sm font-bold text-white">
+                  {isMl ? '10 സ്റ്റാൻഡേർഡ് SMD താപനില ബെഞ്ച്മാർക്കുകൾ' : '10 Standard SMD Heat & Airflow Benchmarks'}
+                </h3>
+                <p className="text-xs text-slate-400">
+                  {isMl
+                    ? 'മദർബോർഡ് ട്രാക്കുകൾ പൊട്ടാതെയും വീർക്കാതെയും സേഫായി വർക്ക് ചെയ്യാനുള്ള മാനദണ്ഡങ്ങൾ'
+                    : 'Calibrated for Quick 861DW, Sugon 8620DX, Atten, and JBC T210/T245 stations'}
+                </p>
               </div>
-              <h4 className="text-sm font-bold text-white">Sn42 / Bi58 (Bismuth)</h4>
-              <p className="text-xs text-slate-300">
-                {isMl
-                  ? 'പ്ലാസ്റ്റിക് കണക്ടറുകൾ മാറ്റാനും, മിഡിൽ ഫ്രെയിം ലെവൽ ജോലികൾക്കും ഉപയോഗിക്കുന്നു. പെട്ടെന്ന് ഉരുകും.'
-                  : 'Used for sensitive plastic connectors, display ribbons, and middle-layer reballing without melting internal chips.'}
-              </p>
             </div>
 
-            <div className="p-4 rounded-xl bg-slate-900 border border-slate-800 space-y-2">
-              <div className="flex items-center justify-between">
-                <span className="font-mono text-xs font-bold text-amber-400 uppercase">STANDARD LEADED</span>
-                <span className="text-xs font-mono font-black text-amber-300 px-2 py-0.5 rounded bg-amber-950 border border-amber-800">
-                  183°C Melt
-                </span>
-              </div>
-              <h4 className="text-sm font-bold text-white">Sn63 / Pb37 (Mechanic / Relife)</h4>
-              <p className="text-xs text-slate-300">
-                {isMl
-                  ? 'മൊബൈൽ സർവീസിംഗിലെ ബെസ്റ്റ് സോൾഡർ പേസ്റ്റ്. ഐ.സി റീബോളിംഗ്, ജമ്പർ കണക്ഷൻ എന്നിവ തിളക്കമുള്ളതാക്കുന്നു.'
-                  : 'The technician benchmark for reballing BGA ICs, jump wires, and charging pin replacement. Smooth and flexible.'}
-              </p>
+            <div className="relative min-w-[220px]">
+              <Search className="w-4 h-4 absolute left-3 top-2.5 text-slate-400" />
+              <input
+                type="text"
+                value={heatSearch}
+                onChange={(e) => setHeatSearch(e.target.value)}
+                placeholder="Search task or temperature..."
+                className="w-full pl-9 pr-8 py-2 rounded-lg bg-slate-950 border border-slate-800 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-rose-500/60 transition"
+              />
+              {heatSearch && (
+                <button
+                  onClick={() => setHeatSearch('')}
+                  className="absolute right-2.5 top-2.5 text-slate-500 hover:text-slate-300"
+                >
+                  <X className="w-3.5 h-3.5" />
+                </button>
+              )}
             </div>
+          </div>
 
-            <div className="p-4 rounded-xl bg-slate-900 border border-slate-800 space-y-2">
-              <div className="flex items-center justify-between">
-                <span className="font-mono text-xs font-bold text-rose-400 uppercase">FACTORY LEAD-FREE</span>
-                <span className="text-xs font-mono font-black text-rose-300 px-2 py-0.5 rounded bg-rose-950 border border-rose-800">
-                  217°C Melt
-                </span>
+          {/* Heat Presets Cards Grid */}
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            {filteredPresets.map((preset, index) => (
+              <div
+                key={preset.id}
+                className="bg-slate-900 border border-slate-800 hover:border-rose-500/40 rounded-xl p-5 shadow-sm space-y-3.5 transition"
+              >
+                <div className="flex items-start justify-between gap-3 border-b border-slate-800 pb-3">
+                  <div className="space-y-1">
+                    <span className="text-[10px] font-mono px-2 py-0.5 rounded bg-rose-950/80 border border-rose-800 text-rose-300 font-bold">
+                      PROFILE #{index + 1}
+                    </span>
+                    <h4 className="text-sm font-bold text-white leading-snug">
+                      {preset.task}
+                    </h4>
+                  </div>
+                </div>
+
+                {/* 3 Metric Gauges: Hot Air Temp, Airflow %, Iron Temp */}
+                <div className="grid grid-cols-3 gap-2">
+                  <div className="p-2.5 rounded-lg bg-slate-950 border border-slate-800 text-center space-y-0.5">
+                    <div className="flex items-center justify-center gap-1 text-[10px] font-semibold text-rose-400 uppercase tracking-wider">
+                      <Thermometer className="w-3 h-3" />
+                      <span>Hot Air Temp</span>
+                    </div>
+                    <span className="font-mono text-xs sm:text-sm font-bold text-white block">
+                      {preset.hotAirTemp}
+                    </span>
+                  </div>
+
+                  <div className="p-2.5 rounded-lg bg-slate-950 border border-slate-800 text-center space-y-0.5">
+                    <div className="flex items-center justify-center gap-1 text-[10px] font-semibold text-cyan-400 uppercase tracking-wider">
+                      <Wind className="w-3 h-3" />
+                      <span>Airflow</span>
+                    </div>
+                    <span className="font-mono text-xs sm:text-sm font-bold text-cyan-300 block">
+                      {preset.airflow}
+                    </span>
+                  </div>
+
+                  <div className="p-2.5 rounded-lg bg-slate-950 border border-slate-800 text-center space-y-0.5">
+                    <div className="flex items-center justify-center gap-1 text-[10px] font-semibold text-amber-400 uppercase tracking-wider">
+                      <Flame className="w-3 h-3" />
+                      <span>Iron Temp</span>
+                    </div>
+                    <span className="font-mono text-xs sm:text-sm font-bold text-amber-300 block">
+                      {preset.ironTemp}
+                    </span>
+                  </div>
+                </div>
+
+                {/* Practical Shop Note */}
+                <div className="p-3 rounded-lg bg-slate-950/90 border border-slate-800 text-xs text-slate-300 leading-relaxed space-y-1">
+                  <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block">
+                    Technician Protocol & Notes:
+                  </span>
+                  <p>{preset.notes}</p>
+                </div>
               </div>
-              <h4 className="text-sm font-bold text-white">SAC305 (Sn96.5 / Ag3.0 / Cu0.5)</h4>
-              <p className="text-xs text-slate-300">
-                {isMl
-                  ? 'ഫാക്ടറിയിൽ നിന്ന് വരുന്ന ഫോണുകളിലെ ലെഡ്-ഫ്രീ സോൾഡർ. ഇളക്കാൻ കൂടുതൽ ഹീറ്റ് വേണം (340-360°C).'
-                  : 'OEM factory solder applied on all new phones. Requires higher heat or mixing with 183°C to remove safely.'}
-              </p>
-            </div>
+            ))}
           </div>
         </div>
       )}
 
-      {/* Main Selected Tool Dashboard (Only shown in instruments mode) */}
-      {toolsSubTab === 'instruments' && (
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-        {/* Left Side: Interactive Simulator / Tool Screen (5 cols) */}
-        <div className="lg:col-span-5 space-y-4">
-          {/* 1. Multimeter Live Probing Simulator */}
-          {activeTool.toolType === 'multimeter' && (
-            <div className="bg-slate-900 border border-slate-800 rounded-xl p-5 shadow-lg space-y-4">
-              <div className="flex items-center justify-between">
-                <h3 className="text-sm font-bold text-white flex items-center gap-2">
-                  <Activity className="w-4 h-4 text-cyan-400" />
-                  {isMl ? 'മൾട്ടിമീറ്റർ ലൈവ് സിമുലേറ്റർ' : 'DMM Probing Simulator'}
+      {/* ============================================================== */}
+      {/* TAB 3: WORKSHOP BENCH ADVICE (DO'S & AVOID'S)                   */}
+      {/* ============================================================== */}
+      {activeTab === 'advice' && (
+        <div className="space-y-5">
+          {/* Filter Bar */}
+          <div className="bg-slate-900 border border-slate-800 rounded-xl p-4 shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div className="flex items-center gap-2">
+              <span className="p-2 rounded-lg bg-emerald-950/80 border border-emerald-800 text-emerald-400">
+                <ShieldCheck className="w-4 h-4" />
+              </span>
+              <div>
+                <h3 className="text-sm font-bold text-white">
+                  {isMl ? 'വർക്ക്‌ഷോപ്പ് സുരക്ഷയും മൈക്രോ-സോൾഡറിംഗ് നിയമങ്ങളും' : 'Workshop Protocols: Precision & Damage Prevention'}
                 </h3>
-                <span className="text-[10px] font-mono px-2 py-0.5 rounded bg-cyan-950 border border-cyan-800 text-cyan-300 font-bold uppercase">
-                  {meterMode.toUpperCase()} MODE
-                </span>
-              </div>
-
-              {/* Digital Meter Screen */}
-              <div className="bg-slate-950 border-2 border-slate-800 rounded-xl p-4 shadow-inner text-center font-mono">
-                <div className="text-[10px] text-slate-500 flex justify-between tracking-wider">
-                  <span>AUTO RANGE</span>
-                  <span>HOLD · TRUE RMS</span>
-                </div>
-                <div className="text-4xl sm:text-5xl font-black text-cyan-400 tracking-wider py-4">
-                  {meterMode === 'diode' && '0.452 V'}
-                  {meterMode === 'voltage' && '3.840 V'}
-                  {meterMode === 'continuity' && '0.002 Ω'}
-                  {meterMode === 'resistance' && '2.21 kΩ'}
-                  {meterMode === 'capacitance' && '10.2 µF'}
-                </div>
-                <div className="text-xs font-sans text-slate-400 flex items-center justify-center gap-2 pt-2 border-t border-slate-900">
-                  <span className="w-2.5 h-2.5 rounded-full bg-red-500 inline-block" />
-                  <span>
-                    {meterMode === 'diode' ? (isMl ? 'റെഡ് പ്രോബ് ഗ്രൗണ്ടിൽ (GND)' : 'Red Probe on GND') : (isMl ? 'റെഡ് പ്രോബ് പോസിറ്റീവിൽ' : 'Red Probe on Positive')}
-                  </span>
-                  <span>·</span>
-                  <span className="w-2.5 h-2.5 rounded-full bg-slate-400 inline-block" />
-                  <span>
-                    {meterMode === 'diode' ? (isMl ? 'ബ്ലാക്ക് പ്രോബ് പിന്നിൽ' : 'Black Probe on Pin') : (isMl ? 'ബ്ലാക്ക് പ്രോബ് ഗ്രൗണ്ടിൽ' : 'Black Probe on GND')}
-                  </span>
-                </div>
-              </div>
-
-              {/* Dial Mode Buttons */}
-              <div className="grid grid-cols-3 gap-2">
-                {[
-                  { id: 'diode', label: isMl ? 'ഡയോഡ് (GR)' : 'Diode (GR)' },
-                  { id: 'voltage', label: isMl ? 'DC വോൾട്ട്' : 'DC Volts (V)' },
-                  { id: 'continuity', label: isMl ? 'ബസ്സർ' : 'Buzzer (Cont)' },
-                  { id: 'resistance', label: isMl ? 'റെസിസ്റ്റൻസ്' : 'Ohms (Ω)' },
-                  { id: 'capacitance', label: isMl ? 'കപ്പാസിറ്റർ' : 'Cap (µF)' },
-                ].map((m) => (
-                  <button
-                    key={m.id}
-                    onClick={() => setMeterMode(m.id as any)}
-                    className={`py-2 px-2.5 rounded-lg text-xs font-semibold transition ${
-                      meterMode === m.id
-                        ? 'bg-cyan-600 text-white shadow-md'
-                        : 'bg-slate-950 text-slate-400 hover:text-white border border-slate-800'
-                    }`}
-                  >
-                    {m.label}
-                  </button>
-                ))}
-              </div>
-
-              {/* Probing Rule Card */}
-              <div className="p-3 rounded-lg bg-cyan-950/40 border border-cyan-800/60 text-xs text-cyan-200 leading-relaxed">
-                <strong className="text-white block mb-1">
-                  {isMl ? 'ഡയോഡ് മോഡ് ബെഞ്ച് റൂൾ:' : 'Diode Mode Golden Rule:'}
-                </strong>
-                {isMl
-                  ? 'റെഡ് പ്രോബ് മദർബോർഡ് ഷീൽഡിലോ ഗ്രൗണ്ടിലോ (GND) വെക്കുക. ബ്ലാക്ക് പ്രോബ് ടെസ്റ്റ് പോയിന്റിലോ പിന്നിലോ വെക്കുക. ചിപ്പിലെ സിലിക്കൺ ഡ്രോപ്പ് മീറ്ററിൽ കാണാം.'
-                  : 'Red probe goes to Ground (GND). Black probe goes to the line test point. This measures reverse-bias PN junction diode drop inside the IC silicon.'}
-              </div>
-            </div>
-          )}
-
-          {/* 2. DC Power Supply Interactive Boot Sequence */}
-          {activeTool.toolType === 'power_supply' && (
-            <div className="bg-slate-900 border border-slate-800 rounded-xl p-5 shadow-lg space-y-4">
-              <div className="flex items-center justify-between">
-                <h3 className="text-sm font-bold text-white flex items-center gap-2">
-                  <Zap className="w-4 h-4 text-amber-400" />
-                  {isMl ? 'ഡിസി പവർ സപ്ലൈ സ്ക്രീൻ' : 'DC Regulated Power Supply'}
-                </h3>
-                <span className="text-[10px] font-mono px-2 py-0.5 rounded bg-amber-950 border border-amber-800 text-amber-300 font-bold uppercase">
-                  4-DIGIT METER
-                </span>
-              </div>
-
-              {/* LED 7-Segment Screen Display */}
-              <div className="bg-slate-950 border-2 border-slate-800 rounded-xl p-4 shadow-inner font-mono">
-                <div className="grid grid-cols-2 gap-4 text-center">
-                  <div className="bg-slate-900/90 rounded-lg p-3 border border-slate-800">
-                    <span className="text-[10px] text-slate-500 block uppercase">OUTPUT VOLTAGE</span>
-                    <span className="text-3xl font-black text-rose-500 tracking-wider">
-                      {dcPresets[dcState].voltage}
-                    </span>
-                  </div>
-                  <div className="bg-slate-900/90 rounded-lg p-3 border border-slate-800">
-                    <span className="text-[10px] text-slate-500 block uppercase">CURRENT DRAW</span>
-                    <span
-                      className={`text-3xl font-black tracking-wider ${
-                        dcPresets[dcState].badge === 'short'
-                          ? 'text-red-400 animate-pulse'
-                          : dcPresets[dcState].badge === 'normal'
-                          ? 'text-emerald-400'
-                          : 'text-amber-400'
-                      }`}
-                    >
-                      {dcPresets[dcState].current}
-                    </span>
-                  </div>
-                </div>
-
-                <div className="mt-3 pt-3 border-t border-slate-900 flex items-center justify-between text-xs">
-                  <span className="text-slate-400">
-                    {isMl ? dcPresets[dcState].statusMl : dcPresets[dcState].statusEn}
-                  </span>
-                  <span
-                    className={`px-2 py-0.5 rounded text-[10px] font-bold uppercase ${
-                      dcPresets[dcState].badge === 'short'
-                        ? 'bg-red-950 text-red-300 border border-red-800'
-                        : dcPresets[dcState].badge === 'normal'
-                        ? 'bg-emerald-950 text-emerald-300 border border-emerald-800'
-                        : 'bg-amber-950 text-amber-300 border border-amber-800'
-                    }`}
-                  >
-                    {dcPresets[dcState].badge}
-                  </span>
-                </div>
-              </div>
-
-              {/* Clickable Boot Scenarios */}
-              <div className="space-y-1.5">
-                <span className="text-xs text-slate-400 block font-semibold">
-                  {isMl ? 'ബൂട്ട് ആംപിയർ നില തിരഞ്ഞെടുക്കുക:' : 'Select Boot Condition to Diagnose:'}
-                </span>
-                <div className="grid grid-cols-2 gap-2 text-xs">
-                  <button
-                    onClick={() => setDcState('dead')}
-                    className={`p-2 rounded-lg text-left transition ${
-                      dcState === 'dead'
-                        ? 'bg-amber-600 text-white font-bold'
-                        : 'bg-slate-950 text-slate-400 hover:text-white border border-slate-800'
-                    }`}
-                  >
-                    0.000A {isMl ? 'യാതൊരു അനക്കവുമില്ല' : 'Dead No Draw'}
-                  </button>
-                  <button
-                    onClick={() => setDcState('short')}
-                    className={`p-2 rounded-lg text-left transition ${
-                      dcState === 'short'
-                        ? 'bg-red-600 text-white font-bold'
-                        : 'bg-slate-950 text-slate-400 hover:text-white border border-slate-800'
-                    }`}
-                  >
-                    Full Short {isMl ? 'ഫുൾ ഷോർട്ട്' : 'Direct Short'}
-                  </button>
-                  <button
-                    onClick={() => setDcState('pmic_stuck')}
-                    className={`p-2 rounded-lg text-left transition ${
-                      dcState === 'pmic_stuck'
-                        ? 'bg-amber-600 text-white font-bold'
-                        : 'bg-slate-950 text-slate-400 hover:text-white border border-slate-800'
-                    }`}
-                  >
-                    0.035A {isMl ? 'PMIC തകരാർ' : 'PMIC Low Stuck'}
-                  </button>
-                  <button
-                    onClick={() => setDcState('cpu_stuck')}
-                    className={`p-2 rounded-lg text-left transition ${
-                      dcState === 'cpu_stuck'
-                        ? 'bg-purple-600 text-white font-bold'
-                        : 'bg-slate-950 text-slate-400 hover:text-white border border-slate-800'
-                    }`}
-                  >
-                    0.145A {isMl ? 'CPU / മെമ്മറി' : 'CPU / eMMC Stuck'}
-                  </button>
-                  <button
-                    onClick={() => setDcState('normal')}
-                    className={`p-2 rounded-lg text-left col-span-2 transition ${
-                      dcState === 'normal'
-                        ? 'bg-emerald-600 text-white font-bold'
-                        : 'bg-slate-950 text-slate-400 hover:text-white border border-slate-800'
-                    }`}
-                  >
-                    Normal Boot (0.15A → 0.45A → 0.84A) {isMl ? 'സാധാരണ ബൂട്ട്' : 'Normal Wave'}
-                  </button>
-                </div>
-              </div>
-
-              {/* Diagnosis box */}
-              <div className="p-3 rounded-lg bg-slate-950 border border-slate-800 text-xs text-slate-300">
-                <p className="leading-relaxed">
-                  {isMl ? dcPresets[dcState].descMl : dcPresets[dcState].descEn}
+                <p className="text-xs text-slate-400">
+                  {isMl
+                    ? 'ലാബിലെ വിലകൂടിയ കേടുപാടുകൾ ഒഴിവാക്കാൻ ഓരോ ടെക്നീഷ്യനും അറിഞ്ഞിരിക്കേണ്ട കാര്യങ്ങൾ'
+                    : '10 Actionable rules to eliminate IC burnout, PCB pad tearing, and workshop hazards'}
                 </p>
               </div>
             </div>
-          )}
 
-          {/* 3. USB Tester Interactive Readings */}
-          {activeTool.toolType === 'usb_meter' && (
-            <div className="bg-slate-900 border border-slate-800 rounded-xl p-5 shadow-lg space-y-4">
-              <div className="flex items-center justify-between">
-                <h3 className="text-sm font-bold text-white flex items-center gap-2">
-                  <Gauge className="w-4 h-4 text-emerald-400" />
-                  {isMl ? 'യു.എസ്.ബി പവർ മീറ്റർ ലൈവ്' : 'USB Power Meter Readout'}
-                </h3>
-                <span className="text-[10px] font-mono px-2 py-0.5 rounded bg-emerald-950 border border-emerald-800 text-emerald-300 font-bold uppercase">
-                  TYPE-C / USB-A
-                </span>
-              </div>
-
-              {/* OLED Meter Screen Graphic */}
-              <div className="bg-black border-2 border-emerald-900/60 rounded-xl p-4 font-mono shadow-inner">
-                <div className="flex justify-between items-center text-xs text-emerald-500/80 mb-2 border-b border-emerald-950 pb-1">
-                  <span>PROTOCOL:</span>
-                  <span className="text-emerald-300 font-bold">{usbPresets[usbState].proto}</span>
-                </div>
-                <div className="grid grid-cols-3 gap-2 text-center py-2">
-                  <div>
-                    <span className="text-[9px] text-slate-500 block uppercase">VBUS</span>
-                    <span className="text-xl font-black text-cyan-400">{usbPresets[usbState].volts}</span>
-                  </div>
-                  <div>
-                    <span className="text-[9px] text-slate-500 block uppercase">AMPS</span>
-                    <span className="text-xl font-black text-emerald-400">{usbPresets[usbState].amps}</span>
-                  </div>
-                  <div>
-                    <span className="text-[9px] text-slate-500 block uppercase">POWER</span>
-                    <span className="text-xl font-black text-amber-400">{usbPresets[usbState].watts}</span>
-                  </div>
-                </div>
-              </div>
-
-              {/* Scenario buttons */}
-              <div className="grid grid-cols-2 gap-2 text-xs">
-                {[
-                  { id: 'dead', label: isMl ? '0.000A (ഡെഡ്)' : '0.000A (Dead Port)' },
-                  { id: 'fake', label: isMl ? 'ഫേക്ക് ചാർജ്ജ്' : 'Fake Charge (0.05A)' },
-                  { id: 'normal_5v', label: isMl ? '5V 1A സ്ലോ' : '5V Normal (1.0A)' },
-                  { id: 'qc_9v', label: isMl ? '9V QC ഫാസ്റ്റ്' : '9V QC 3.0 Fast' },
-                  { id: 'pd_12v', label: isMl ? '12V PD ടർബോ' : '12V PD Turbo 30W' },
-                ].map((u) => (
-                  <button
-                    key={u.id}
-                    onClick={() => setUsbState(u.id as any)}
-                    className={`p-2 rounded-lg text-left transition ${
-                      usbState === u.id
-                        ? 'bg-emerald-600 text-white font-bold shadow'
-                        : 'bg-slate-950 text-slate-400 hover:text-white border border-slate-800'
-                    }`}
-                  >
-                    {u.label}
-                  </button>
-                ))}
-              </div>
-
-              <div className="p-3 rounded-lg bg-emerald-950/40 border border-emerald-800/60 text-xs text-emerald-200">
-                <p>{isMl ? usbPresets[usbState].diagMl : usbPresets[usbState].diagEn}</p>
-              </div>
+            <div className="flex items-center gap-1.5 bg-slate-950 p-1 rounded-lg border border-slate-800">
+              <button
+                onClick={() => setAdviceFilter('All')}
+                className={`px-3 py-1 rounded text-xs font-semibold transition ${
+                  adviceFilter === 'All'
+                    ? 'bg-slate-800 text-white'
+                    : 'text-slate-400 hover:text-white'
+                }`}
+              >
+                All (10)
+              </button>
+              <button
+                onClick={() => setAdviceFilter('Do')}
+                className={`flex items-center gap-1 px-3 py-1 rounded text-xs font-semibold transition ${
+                  adviceFilter === 'Do'
+                    ? 'bg-emerald-600 text-white shadow'
+                    : 'text-emerald-400 hover:text-emerald-300'
+                }`}
+              >
+                <CheckCircle2 className="w-3.5 h-3.5" />
+                <span>Do's (5)</span>
+              </button>
+              <button
+                onClick={() => setAdviceFilter('Avoid')}
+                className={`flex items-center gap-1 px-3 py-1 rounded text-xs font-semibold transition ${
+                  adviceFilter === 'Avoid'
+                    ? 'bg-rose-600 text-white shadow'
+                    : 'text-rose-400 hover:text-rose-300'
+                }`}
+              >
+                <XCircle className="w-3.5 h-3.5" />
+                <span>Avoid (5)</span>
+              </button>
             </div>
-          )}
+          </div>
 
-          {/* 4. SMD Hot Air & Soldering Station Planner */}
-          {activeTool.toolType === 'smd_station' && (
-            <div className="bg-slate-900 border border-slate-800 rounded-xl p-5 shadow-lg space-y-4">
-              <div className="flex items-center justify-between">
-                <h3 className="text-sm font-bold text-white flex items-center gap-2">
-                  <Flame className="w-4 h-4 text-rose-400" />
-                  {isMl ? 'താപനില & നോസിൽ പ്ലാനർ' : 'SMD Thermal & Nozzle Planner'}
-                </h3>
-                <span className="text-[10px] font-mono px-2 py-0.5 rounded bg-rose-950 border border-rose-800 text-rose-300 font-bold uppercase">
-                  PRECISION BENCH
-                </span>
-              </div>
-
-              {/* Station Dial Card */}
-              <div className="bg-slate-950 border-2 border-slate-800 rounded-xl p-4 shadow-inner text-center font-mono">
-                <span className="text-xs text-slate-400 block uppercase font-sans font-semibold">
-                  {isMl ? smdPresets[smdTarget].nameMl : smdPresets[smdTarget].nameEn}
-                </span>
-                <div className="text-4xl font-black text-rose-400 py-3 tracking-wider">
-                  {smdPresets[smdTarget].temp}
-                </div>
-                <div className="grid grid-cols-2 gap-2 text-xs text-left pt-2 border-t border-slate-900 font-sans">
-                  <div>
-                    <span className="text-slate-500 text-[10px] block uppercase">{isMl ? 'എയർഫ്ലോ' : 'Airflow'}</span>
-                    <span className="text-slate-200 font-semibold">{smdPresets[smdTarget].air}</span>
-                  </div>
-                  <div>
-                    <span className="text-slate-500 text-[10px] block uppercase">{isMl ? 'നോസിൽ' : 'Nozzle'}</span>
-                    <span className="text-slate-200 font-semibold">{smdPresets[smdTarget].nozzle}</span>
-                  </div>
-                </div>
-              </div>
-
-              {/* Target chips */}
-              <div className="space-y-1.5">
-                <span className="text-xs text-slate-400 block font-semibold">
-                  {isMl ? 'വർക്ക് ടാസ്ക് തിരഞ്ഞെടുക്കുക:' : 'Select Repair Task:'}
-                </span>
-                <div className="grid grid-cols-2 gap-1.5 text-xs">
-                  {[
-                    { id: 'glue', label: isMl ? 'ഡിസ്‌പ്ലേ ഗ്ലൂ' : 'Screen Glue' },
-                    { id: 'fpc', label: isMl ? 'പ്ലാസ്റ്റിക് കണക്ടർ' : 'Plastic FPC' },
-                    { id: 'mic', label: isMl ? 'ഡിജിറ്റൽ മൈക്ക്' : 'SMD Mic' },
-                    { id: 'smd', label: isMl ? 'ചെറിയ SMD' : '0201/0402 SMD' },
-                    { id: 'shield', label: isMl ? 'മെറ്റൽ ഷീൽഡ്' : 'Metal Shield' },
-                    { id: 'bga', label: isMl ? 'BGA ഐ.സികൾ' : 'BGA ICs' },
-                    { id: 'cpu_cut', label: isMl ? 'ഗ്ലൂ കട്ടിംഗ്' : 'CPU Glue Cut' },
-                    { id: 'cpu_lift', label: isMl ? 'സി.പിയു ലിഫ്റ്റ്' : 'CPU IC Lift' },
-                  ].map((item) => (
-                    <button
-                      key={item.id}
-                      onClick={() => setSmdTarget(item.id as any)}
-                      className={`p-2 rounded-lg text-left transition ${
-                        smdTarget === item.id
-                          ? 'bg-rose-600 text-white font-bold'
-                          : 'bg-slate-950 text-slate-400 hover:text-white border border-slate-800'
+          {/* Advice Cards Grid */}
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            {filteredAdvice.map((item) => {
+              const isDo = item.type === 'Do';
+              return (
+                <div
+                  key={item.id}
+                  className={`border rounded-xl p-5 shadow-sm space-y-2.5 transition ${
+                    isDo
+                      ? 'bg-emerald-950/20 border-emerald-900/60 hover:border-emerald-700/80'
+                      : 'bg-rose-950/20 border-rose-900/60 hover:border-rose-700/80'
+                  }`}
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <span
+                      className={`text-[10px] font-mono px-2 py-0.5 rounded font-bold uppercase tracking-wider flex items-center gap-1 ${
+                        isDo
+                          ? 'bg-emerald-950 border border-emerald-800 text-emerald-300'
+                          : 'bg-rose-950 border border-rose-800 text-rose-300'
                       }`}
                     >
-                      {item.label}
-                    </button>
+                      {isDo ? (
+                        <>
+                          <CheckCircle2 className="w-3 h-3 text-emerald-400" />
+                          <span>MANDATORY DO</span>
+                        </>
+                      ) : (
+                        <>
+                          <XCircle className="w-3 h-3 text-rose-400" />
+                          <span>STRICTLY AVOID</span>
+                        </>
+                      )}
+                    </span>
+                    <span className="text-[10px] font-mono text-slate-500 font-bold">
+                      {item.id.toUpperCase()}
+                    </span>
+                  </div>
+
+                  <h4 className="text-sm font-bold text-white leading-snug">
+                    {item.title}
+                  </h4>
+
+                  <p className="text-xs text-slate-300 leading-relaxed pt-1">
+                    {item.detail}
+                  </p>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      )}
+
+      {/* ============================================================== */}
+      {/* TAB 4: INTERACTIVE BENCH METERS SIMULATOR                      */}
+      {/* ============================================================== */}
+      {activeTab === 'simulators' && (
+        <div className="space-y-6">
+          {/* Quick Tool Selector Pills */}
+          <div className="bg-slate-900 border border-slate-800 rounded-xl p-3 shadow-md">
+            <div className="flex items-center gap-1.5 overflow-x-auto pb-1 scrollbar-none">
+              {TOOLS_METERS_DATA.map((tool) => {
+                const isSelected = activeMeterId === tool.id;
+                return (
+                  <button
+                    key={tool.id}
+                    onClick={() => setActiveMeterId(tool.id)}
+                    className={`flex items-center gap-2 px-3 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap transition ${
+                      isSelected
+                        ? 'bg-cyan-500/20 text-cyan-300 border border-cyan-500/50 shadow-sm'
+                        : 'bg-slate-950 text-slate-400 hover:text-slate-200 border border-slate-800'
+                    }`}
+                  >
+                    {toolIcons[tool.id]}
+                    <span>{isMl ? tool.titleMl.split(' ')[0] : tool.titleEn.split(' ')[0]}</span>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
+            {/* Left Side: Interactive Instrument Simulator (5 cols) */}
+            <div className="lg:col-span-5 space-y-4">
+              {/* 1. DIGITAL MULTIMETER SIMULATOR */}
+              {activeMeter.toolType === 'multimeter' && (
+                <div className="bg-slate-900 border border-slate-800 rounded-xl p-5 shadow-xl space-y-4">
+                  <div className="flex items-center justify-between border-b border-slate-800 pb-3">
+                    <span className="text-xs font-mono font-bold text-cyan-400 flex items-center gap-1.5">
+                      <Activity className="w-4 h-4" />
+                      <span>{isMl ? 'മൾട്ടിമീറ്റർ ഡിസ്പ്ലേ' : 'DMM LIVE LCD DISPLAY'}</span>
+                    </span>
+                    <span className="text-[10px] font-mono px-2 py-0.5 rounded bg-cyan-950 border border-cyan-800 text-cyan-300">
+                      TRUE RMS 5-DIGIT
+                    </span>
+                  </div>
+
+                  <div className="p-4 rounded-xl bg-slate-950 border border-slate-800/80 font-mono text-center space-y-1">
+                    <span className="text-[10px] text-slate-500 block uppercase tracking-wider">
+                      {meterMode.toUpperCase()} MODE READING
+                    </span>
+                    <div className="text-3xl font-extrabold text-cyan-300 tracking-wider">
+                      {meterMode === 'diode' && '0.452 V'}
+                      {meterMode === 'voltage' && '3.840 V'}
+                      {meterMode === 'continuity' && '0.00 Ω (BEEP)'}
+                      {meterMode === 'resistance' && '2.21 kΩ'}
+                      {meterMode === 'capacitance' && '10.42 µF'}
+                    </div>
+                    <span className="text-[11px] text-emerald-400 block pt-1">
+                      {meterMode === 'diode' && 'NORMAL DIODE DROP (PN-JUNCTION FORWARD)'}
+                      {meterMode === 'voltage' && 'NORMAL VBAT BATTERY POWER RAIL'}
+                      {meterMode === 'continuity' && 'CONTINUOUS CIRCUIT PATH DETECTED'}
+                      {meterMode === 'resistance' && 'HEALTHY I2C PULL-UP RESISTOR'}
+                      {meterMode === 'capacitance' && 'NORMAL DECOUPLING FILTER MLCC'}
+                    </span>
+                  </div>
+
+                  <div className="space-y-1.5">
+                    <label className="text-[11px] font-bold text-slate-400 uppercase tracking-wider">
+                      {isMl ? 'ടെസ്റ്റിംഗ് മോഡ് മാറ്റുക:' : 'Select Multimeter Mode:'}
+                    </label>
+                    <div className="grid grid-cols-2 sm:grid-cols-3 gap-1.5">
+                      {(['diode', 'voltage', 'continuity', 'resistance', 'capacitance'] as const).map((mode) => (
+                        <button
+                          key={mode}
+                          onClick={() => setMeterMode(mode)}
+                          className={`px-2.5 py-1.5 rounded-lg text-xs font-semibold capitalize transition ${
+                            meterMode === mode
+                              ? 'bg-cyan-600 text-white font-bold shadow'
+                              : 'bg-slate-950 text-slate-400 hover:text-white border border-slate-800'
+                          }`}
+                        >
+                          {mode}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+
+                  <div className="p-3 rounded-lg bg-cyan-950/40 border border-cyan-800/60 text-xs text-cyan-200">
+                    <strong className="text-white block mb-0.5">{isMl ? 'പ്രധാന നിയമം:' : 'Golden Rule:'}</strong>
+                    {isMl
+                      ? 'ഡയോഡ് മോഡിൽ റെഡ് പ്രോബ് മദർബോർഡ് ഗ്രൗണ്ടിൽ (GND) വെക്കുക, ബ്ലാക്ക് പ്രോബ് ലൈനിലും.'
+                      : 'Always place RED probe on Motherboard Shield/GND and BLACK probe on test line for Diode Mode.'}
+                  </div>
+                </div>
+              )}
+
+              {/* 2. DC POWER SUPPLY SIMULATOR */}
+              {activeMeter.toolType === 'power_supply' && (
+                <div className="bg-slate-900 border border-slate-800 rounded-xl p-5 shadow-xl space-y-4">
+                  <div className="flex items-center justify-between border-b border-slate-800 pb-3">
+                    <span className="text-xs font-mono font-bold text-amber-400 flex items-center gap-1.5">
+                      <Zap className="w-4 h-4" />
+                      <span>{isMl ? 'ഡിസി സപ്ലൈ ഡിജിറ്റൽ മീറ്റർ' : 'DC REGULATED READOUT'}</span>
+                    </span>
+                    <span className="text-[10px] font-mono px-2 py-0.5 rounded bg-amber-950 border border-amber-800 text-amber-300">
+                      OUTPUT ACTIVE
+                    </span>
+                  </div>
+
+                  <div className="grid grid-cols-2 gap-3">
+                    <div className="p-3 rounded-xl bg-slate-950 border border-slate-800 text-center font-mono space-y-0.5">
+                      <span className="text-[10px] text-slate-500 uppercase">VOLTAGE (V)</span>
+                      <div className="text-2xl font-extrabold text-amber-400 tracking-tight">
+                        {dcPresets[dcState].voltage}
+                      </div>
+                    </div>
+                    <div className="p-3 rounded-xl bg-slate-950 border border-slate-800 text-center font-mono space-y-0.5">
+                      <span className="text-[10px] text-slate-500 uppercase">CURRENT (A)</span>
+                      <div className="text-2xl font-extrabold text-cyan-400 tracking-tight">
+                        {dcPresets[dcState].current}
+                      </div>
+                    </div>
+                  </div>
+
+                  <div className="p-3 rounded-lg bg-slate-950 border border-slate-800 space-y-1">
+                    <div className="flex items-center justify-between text-xs font-bold text-white">
+                      <span>{isMl ? dcPresets[dcState].statusMl : dcPresets[dcState].statusEn}</span>
+                      <span
+                        className={`text-[10px] font-mono px-1.5 py-0.2 rounded uppercase ${
+                          dcPresets[dcState].badge === 'short'
+                            ? 'bg-rose-950 text-rose-400 border border-rose-800'
+                            : dcPresets[dcState].badge === 'alert'
+                            ? 'bg-amber-950 text-amber-400 border border-amber-800'
+                            : dcPresets[dcState].badge === 'leakage'
+                            ? 'bg-purple-950 text-purple-400 border border-purple-800'
+                            : 'bg-emerald-950 text-emerald-400 border border-emerald-800'
+                        }`}
+                      >
+                        {dcPresets[dcState].badge}
+                      </span>
+                    </div>
+                    <p className="text-xs text-slate-300 leading-relaxed">
+                      {isMl ? dcPresets[dcState].descMl : dcPresets[dcState].descEn}
+                    </p>
+                  </div>
+
+                  <div className="space-y-1.5">
+                    <label className="text-[11px] font-bold text-slate-400 uppercase tracking-wider">
+                      {isMl ? 'തകരാറുകൾ സിമുലേറ്റ് ചെയ്യുക:' : 'Simulate Failure Pattern:'}
+                    </label>
+                    <div className="grid grid-cols-2 gap-1.5">
+                      {(
+                        [
+                          { key: 'normal', label: 'Normal Boot' },
+                          { key: 'short', label: 'Direct Short' },
+                          { key: 'pmic_stuck', label: '0.035A PMIC Stuck' },
+                          { key: 'cpu_stuck', label: '0.145A CPU Hang' },
+                          { key: 'dead', label: '0.000A Dead Key' },
+                        ] as const
+                      ).map((preset) => (
+                        <button
+                          key={preset.key}
+                          onClick={() => setDcState(preset.key)}
+                          className={`px-2.5 py-1.5 rounded-lg text-xs font-semibold text-left transition ${
+                            dcState === preset.key
+                              ? 'bg-amber-600 text-white font-bold shadow'
+                              : 'bg-slate-950 text-slate-400 hover:text-white border border-slate-800'
+                          }`}
+                        >
+                          {preset.label}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                </div>
+              )}
+
+              {/* 3. USB CHARGING TESTER SIMULATOR */}
+              {activeMeter.toolType === 'usb_meter' && (
+                <div className="bg-slate-900 border border-slate-800 rounded-xl p-5 shadow-xl space-y-4">
+                  <div className="flex items-center justify-between border-b border-slate-800 pb-3">
+                    <span className="text-xs font-mono font-bold text-emerald-400 flex items-center gap-1.5">
+                      <Gauge className="w-4 h-4" />
+                      <span>{isMl ? 'യു.എസ്.ബി ടെസ്റ്റർ ഡിസ്പ്ലേ' : 'USB-C POWER TESTER'}</span>
+                    </span>
+                    <span className="text-[10px] font-mono px-2 py-0.5 rounded bg-emerald-950 border border-emerald-800 text-emerald-300">
+                      {usbPresets[usbState].proto}
+                    </span>
+                  </div>
+
+                  <div className="grid grid-cols-3 gap-2">
+                    <div className="p-2.5 rounded-xl bg-slate-950 border border-slate-800 text-center font-mono">
+                      <span className="text-[10px] text-slate-500 uppercase">VOLTAGE</span>
+                      <div className="text-lg font-extrabold text-emerald-400">
+                        {usbPresets[usbState].volts}
+                      </div>
+                    </div>
+                    <div className="p-2.5 rounded-xl bg-slate-950 border border-slate-800 text-center font-mono">
+                      <span className="text-[10px] text-slate-500 uppercase">CURRENT</span>
+                      <div className="text-lg font-extrabold text-cyan-400">
+                        {usbPresets[usbState].amps}
+                      </div>
+                    </div>
+                    <div className="p-2.5 rounded-xl bg-slate-950 border border-slate-800 text-center font-mono">
+                      <span className="text-[10px] text-slate-500 uppercase">POWER</span>
+                      <div className="text-lg font-extrabold text-amber-400">
+                        {usbPresets[usbState].watts}
+                      </div>
+                    </div>
+                  </div>
+
+                  <div className="p-3 rounded-lg bg-slate-950 border border-slate-800 text-xs text-slate-300 space-y-1">
+                    <strong className="text-white block">
+                      {isMl ? 'ഡയഗ്നോസിസ് ഫലം:' : 'Instant Port Diagnosis:'}
+                    </strong>
+                    <p>{isMl ? usbPresets[usbState].diagMl : usbPresets[usbState].diagEn}</p>
+                  </div>
+
+                  <div className="space-y-1.5">
+                    <label className="text-[11px] font-bold text-slate-400 uppercase tracking-wider">
+                      {isMl ? 'ചാർജ്ജിംഗ് അവസ്ഥകൾ പരിശോധിക്കുക:' : 'Test Charging Handshakes:'}
+                    </label>
+                    <div className="grid grid-cols-2 sm:grid-cols-3 gap-1.5">
+                      {(
+                        [
+                          { key: 'pd_12v', label: '12V Turbo PD' },
+                          { key: 'qc_9v', label: '9V QC 3.0 Fast' },
+                          { key: 'normal_5v', label: '5V 1A Slow' },
+                          { key: 'fake', label: 'Fake Charging' },
+                          { key: 'dead', label: '0.00A Dead Port' },
+                        ] as const
+                      ).map((preset) => (
+                        <button
+                          key={preset.key}
+                          onClick={() => setUsbState(preset.key)}
+                          className={`px-2 py-1.5 rounded-lg text-xs font-semibold text-center transition ${
+                            usbState === preset.key
+                              ? 'bg-emerald-600 text-white font-bold shadow'
+                              : 'bg-slate-950 text-slate-400 hover:text-white border border-slate-800'
+                          }`}
+                        >
+                          {preset.label}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                </div>
+              )}
+
+              {/* 4. SMD HOT AIR & IRON SIMULATOR */}
+              {activeMeter.toolType === 'smd_station' && (
+                <div className="bg-slate-900 border border-slate-800 rounded-xl p-5 shadow-xl space-y-4">
+                  <div className="flex items-center justify-between border-b border-slate-800 pb-3">
+                    <span className="text-xs font-mono font-bold text-rose-400 flex items-center gap-1.5">
+                      <Flame className="w-4 h-4" />
+                      <span>SMD REWORK TEMPERATURE GUIDE</span>
+                    </span>
+                  </div>
+
+                  <div className="p-3.5 rounded-xl bg-slate-950 border border-slate-800 space-y-2">
+                    <div className="flex items-center justify-between">
+                      <span className="text-xs font-bold text-white">Target Component Task</span>
+                      <span className="text-[10px] font-mono px-2 py-0.5 rounded bg-rose-950 text-rose-300 font-bold">
+                        PRE-SET
+                      </span>
+                    </div>
+                    <div className="grid grid-cols-2 gap-2 text-center font-mono">
+                      <div className="p-2 rounded-lg bg-slate-900 border border-slate-800">
+                        <span className="text-[10px] text-slate-500 block">TEMP</span>
+                        <span className="text-base font-bold text-rose-400">330°C - 350°C</span>
+                      </div>
+                      <div className="p-2 rounded-lg bg-slate-900 border border-slate-800">
+                        <span className="text-[10px] text-slate-500 block">AIRFLOW</span>
+                        <span className="text-base font-bold text-cyan-300">Level 3 - 4</span>
+                      </div>
+                    </div>
+                  </div>
+
+                  <div className="p-3 rounded-lg bg-rose-950/40 border border-rose-800/60 text-xs text-rose-200">
+                    <strong className="text-white block mb-0.5">Crucial Thermal Rule:</strong>
+                    Never force-pry a cold chip or shield! Allow solder alloy to fully liquefy in circular motions until the IC floats naturally.
+                  </div>
+                </div>
+              )}
+
+              {/* 5. OSCILLOSCOPE SIMULATOR */}
+              {activeMeter.toolType === 'oscilloscope' && (
+                <div className="bg-slate-900 border border-slate-800 rounded-xl p-5 shadow-xl space-y-4">
+                  <div className="flex items-center justify-between border-b border-slate-800 pb-3">
+                    <span className="text-xs font-mono font-bold text-purple-400 flex items-center gap-1.5">
+                      <Radio className="w-4 h-4" />
+                      <span>DSO WAVEFORM VIEWER</span>
+                    </span>
+                    <span className="text-[10px] font-mono px-2 py-0.5 rounded bg-purple-950 border border-purple-800 text-purple-300">
+                      100 MHz 1GSa/s
+                    </span>
+                  </div>
+
+                  <div className="h-32 rounded-xl bg-slate-950 border border-slate-800 flex items-center justify-center font-mono text-xs text-purple-300 p-4 text-center">
+                    <div>
+                      <div className="text-emerald-400 font-bold mb-1">~/\_/\_/\_/\_/\_ 32.768 kHz</div>
+                      <span className="text-[11px] text-slate-400">
+                        Clean continuous sine/square wave at PMIC sleep crystal pins.
+                      </span>
+                    </div>
+                  </div>
+                </div>
+              )}
+
+              {/* 6. THERMAL & ROSIN SIMULATOR */}
+              {activeMeter.toolType === 'thermal_rosin' && (
+                <div className="bg-slate-900 border border-slate-800 rounded-xl p-5 shadow-xl space-y-4">
+                  <div className="flex items-center justify-between border-b border-slate-800 pb-3">
+                    <span className="text-xs font-mono font-bold text-indigo-400 flex items-center gap-1.5">
+                      <Eye className="w-4 h-4" />
+                      <span>ROSIN & THERMAL SHORT PINPOINT</span>
+                    </span>
+                  </div>
+
+                  <div className="p-4 rounded-xl bg-slate-950 border border-slate-800 text-xs text-slate-300 space-y-2">
+                    <p className="leading-relaxed">
+                      Coat the suspected circuit with dense white rosin fog. Connect DC power supply (1.2V, 2A limit).
+                    </p>
+                    <div className="p-2.5 rounded-lg bg-indigo-950/60 border border-indigo-800/80 text-indigo-300 font-mono text-[11px]">
+                      The exact shorted capacitor liquefies its frosty white coating in under 0.2s, exposing the bare brown ceramic die.
+                    </div>
+                  </div>
+                </div>
+              )}
+            </div>
+
+            {/* Right Side: Detailed Modes, Specs & Bench Guidelines (7 cols) */}
+            <div className="lg:col-span-7 space-y-4">
+              <div className="bg-slate-900 border border-slate-800 rounded-xl p-5 shadow-lg space-y-4">
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-slate-800 pb-3">
+                  <div>
+                    <span className="text-[10px] font-mono px-2 py-0.5 rounded bg-cyan-950 border border-cyan-800 text-cyan-400 font-bold uppercase tracking-wider">
+                      {isMl ? activeMeter.tagMl : activeMeter.tagEn}
+                    </span>
+                    <h3 className="text-lg font-bold text-white mt-1">
+                      {isMl ? activeMeter.titleMl : activeMeter.titleEn}
+                    </h3>
+                  </div>
+                </div>
+
+                <p className="text-xs text-slate-300 leading-relaxed">
+                  {isMl ? activeMeter.summaryMl : activeMeter.summaryEn}
+                </p>
+
+                {/* Key Specs Bar */}
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 pt-1">
+                  {activeMeter.keySpecs.map((spec, i) => (
+                    <div key={i} className="p-2.5 rounded-lg bg-slate-950 border border-slate-800">
+                      <span className="text-[10px] font-medium text-slate-400 block truncate">
+                        {isMl ? spec.labelMl : spec.labelEn}
+                      </span>
+                      <span className="text-xs font-bold text-slate-200 block truncate mt-0.5">
+                        {isMl ? spec.valueMl : spec.valueEn}
+                      </span>
+                    </div>
                   ))}
                 </div>
               </div>
 
-              <div className="p-3 rounded-lg bg-rose-950/40 border border-rose-800/60 text-xs text-rose-200">
-                <p>
-                  <strong>{isMl ? 'ശ്രദ്ധിക്കുക: ' : 'Caution: '}</strong>
-                  {isMl ? smdPresets[smdTarget].cautionMl : smdPresets[smdTarget].cautionEn}
-                </p>
-              </div>
-            </div>
-          )}
+              {/* Practical Bench Modes & Testing Sequences */}
+              <div className="space-y-3">
+                <h4 className="text-xs font-bold text-slate-300 uppercase tracking-wider flex items-center gap-1.5">
+                  <CheckCircle2 className="w-4 h-4 text-emerald-400" />
+                  <span>{isMl ? 'പ്രധാന പരിശോധനാ രീതികളും റേഞ്ചുകളും' : 'Key Operating Modes & Measurement Guidelines'}</span>
+                </h4>
 
-          {/* 5. Oscilloscope Waveform Graphic */}
-          {activeTool.toolType === 'oscilloscope' && (
-            <div className="bg-slate-900 border border-slate-800 rounded-xl p-5 shadow-lg space-y-4">
-              <h3 className="text-sm font-bold text-white flex items-center gap-2">
-                <Radio className="w-4 h-4 text-purple-400" />
-                {isMl ? 'ഓസിലോസ്കോപ്പ് തരംഗങ്ങൾ' : 'Waveform Reference View'}
-              </h3>
+                <div className="space-y-2.5">
+                  {activeMeter.modesOrSteps.map((step, idx) => (
+                    <div
+                      key={idx}
+                      className="bg-slate-900 border border-slate-800 rounded-xl p-4 shadow-sm space-y-2 hover:border-slate-700 transition"
+                    >
+                      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-1">
+                        <span className="text-xs font-bold text-white flex items-center gap-1.5">
+                          <span className="w-5 h-5 rounded-full bg-slate-800 border border-slate-700 flex items-center justify-center text-[10px] text-cyan-300 font-mono">
+                            {idx + 1}
+                          </span>
+                          {isMl ? step.nameMl : step.nameEn}
+                        </span>
 
-              {/* SVG Oscilloscope Screen */}
-              <div className="bg-slate-950 border-2 border-slate-800 rounded-xl p-3 shadow-inner">
-                <div className="text-[10px] text-slate-500 flex justify-between font-mono mb-1">
-                  <span>CH1: 1.00V / DIV</span>
-                  <span>TIME: 5.00µs / DIV</span>
-                </div>
-                <svg viewBox="0 0 300 120" className="w-full h-32 bg-slate-950 rounded border border-purple-900/40">
-                  {/* Grid Lines */}
-                  <line x1="0" y1="30" x2="300" y2="30" stroke="#334155" strokeWidth="0.5" strokeDasharray="2,2" />
-                  <line x1="0" y1="60" x2="300" y2="60" stroke="#334155" strokeWidth="0.5" strokeDasharray="2,2" />
-                  <line x1="0" y1="90" x2="300" y2="90" stroke="#334155" strokeWidth="0.5" strokeDasharray="2,2" />
-                  <line x1="75" y1="0" x2="75" y2="120" stroke="#334155" strokeWidth="0.5" strokeDasharray="2,2" />
-                  <line x1="150" y1="0" x2="150" y2="120" stroke="#334155" strokeWidth="0.5" strokeDasharray="2,2" />
-                  <line x1="225" y1="0" x2="225" y2="120" stroke="#334155" strokeWidth="0.5" strokeDasharray="2,2" />
+                        <span className="font-mono text-xs font-bold px-2 py-0.5 rounded bg-slate-950 border border-slate-800 text-cyan-300 self-start sm:self-auto">
+                          {step.rangeOrValue}
+                        </span>
+                      </div>
 
-                  {/* SCL Clock Square Wave */}
-                  <path
-                    d="M 10 40 L 40 40 L 40 80 L 70 80 L 70 40 L 100 40 L 100 80 L 130 80 L 130 40 L 160 40 L 160 80 L 190 80 L 190 40 L 220 40 L 220 80 L 250 80 L 250 40 L 280 40"
-                    fill="none"
-                    stroke="#a855f7"
-                    strokeWidth="2.5"
-                  />
-                  {/* SDA Data toggling */}
-                  <path
-                    d="M 10 95 L 60 95 L 60 110 L 140 110 L 140 95 L 200 95 L 200 110 L 280 110"
-                    fill="none"
-                    stroke="#06b6d4"
-                    strokeWidth="2"
-                  />
-                </svg>
-                <div className="flex justify-between items-center text-[10px] font-mono text-slate-400 mt-2">
-                  <span className="text-purple-400">■ SCL Clock (400kHz)</span>
-                  <span className="text-cyan-400">■ SDA Data Stream</span>
+                      <p className="text-xs text-slate-300 leading-relaxed pl-6">
+                        {isMl ? step.techniqueMl : step.techniqueEn}
+                      </p>
+
+                      <div className="pl-6 pt-1">
+                        <div className="p-2 rounded bg-slate-950 border border-slate-800/80 text-[11px] text-emerald-400 font-mono flex items-start gap-1.5">
+                          <span className="font-bold text-slate-400 font-sans uppercase text-[10px]">
+                            {isMl ? 'ടിപ്പ്:' : 'Bench Tip:'}
+                          </span>
+                          <span>{isMl ? step.benchTipMl : step.benchTipEn}</span>
+                        </div>
+                      </div>
+                    </div>
+                  ))}
                 </div>
               </div>
 
-              <div className="p-3 rounded-lg bg-purple-950/40 border border-purple-800/60 text-xs text-purple-200">
-                <p>
-                  {isMl
-                    ? 'I2C ബസുകളിൽ SDA ലൈൻ എപ്പോഴും 0V ആയി ലോക്കായി കിടക്കുകയാണെങ്കിൽ ആ ലൈനിലുള്ള ഏതെങ്കിലും ഒരു ഐ.സി കേടാണ്. ഓസിലോസ്കോപ്പിൽ സിഗ്നൽ പൾസുകൾ നേരിട്ട് കാണാം.'
-                    : 'If the SDA data line stays permanently clamped low at 0V, a connected IC has crashed or internally shorted. The oscilloscope proves live chip handshake.'}
-                </p>
-              </div>
-            </div>
-          )}
-
-          {/* 6. Thermal Camera / Rosin Smoke Hotspot Diagram */}
-          {activeTool.toolType === 'thermal_rosin' && (
-            <div className="bg-slate-900 border border-slate-800 rounded-xl p-5 shadow-lg space-y-4">
-              <h3 className="text-sm font-bold text-white flex items-center gap-2">
-                <Eye className="w-4 h-4 text-indigo-400" />
-                {isMl ? 'റോസിൻ പുക & തെർമൽ ഹോട്ട്‌സ്പോട്ട്' : 'Rosin Vapor vs Thermal View'}
-              </h3>
-
-              <div className="bg-slate-950 border-2 border-slate-800 rounded-xl p-4 text-center font-mono space-y-3">
-                <div className="relative rounded-lg overflow-hidden border border-slate-800 p-4 bg-slate-900/60 flex items-center justify-around">
-                  {/* Normal Frosted Cap */}
-                  <div className="text-center">
-                    <div className="w-10 h-10 mx-auto rounded border-2 border-slate-400 bg-slate-200/80 shadow flex items-center justify-center">
-                      <span className="text-[9px] text-slate-800 font-bold">C101</span>
-                    </div>
-                    <span className="text-[10px] text-slate-400 mt-1 block">
-                      {isMl ? 'വെളുത്ത പുക (OK)' : 'Frosted (OK)'}
-                    </span>
-                  </div>
-
-                  {/* Hotspot Cap melting */}
-                  <div className="text-center">
-                    <div className="w-10 h-10 mx-auto rounded border-2 border-red-500 bg-amber-500/90 shadow-lg shadow-red-500/30 flex items-center justify-center animate-pulse">
-                      <span className="text-[9px] text-white font-bold">C102</span>
-                    </div>
-                    <span className="text-[10px] text-red-400 font-bold mt-1 block">
-                      {isMl ? 'ഉരുകി സുതാര്യമായി (SHORT)' : 'Melts First (SHORT)'}
-                    </span>
-                  </div>
-
-                  {/* Normal IC */}
-                  <div className="text-center">
-                    <div className="w-14 h-10 mx-auto rounded border-2 border-slate-500 bg-slate-300/80 shadow flex items-center justify-center">
-                      <span className="text-[9px] text-slate-800 font-bold">PMIC</span>
-                    </div>
-                    <span className="text-[10px] text-slate-400 mt-1 block">
-                      {isMl ? 'വെളുത്ത പുക' : 'Frosted'}
-                    </span>
+              {/* Safety Warning Card */}
+              {activeMeter.warningEn && (
+                <div className="p-4 rounded-xl bg-red-950/40 border border-red-800/80 text-xs text-red-200 flex items-start gap-3">
+                  <ShieldAlert className="w-5 h-5 text-red-400 shrink-0 mt-0.5" />
+                  <div>
+                    <strong className="text-white block mb-0.5">
+                      {isMl ? 'ബെഞ്ച് സുരക്ഷാ മുന്നറിയിപ്പ്' : 'Bench Protection Protocol'}
+                    </strong>
+                    <p className="leading-relaxed">
+                      {isMl ? activeMeter.warningMl : activeMeter.warningEn}
+                    </p>
                   </div>
                 </div>
-
-                <p className="text-xs text-slate-300 font-sans text-left leading-relaxed">
-                  {isMl
-                    ? 'വോൾട്ടേജ് നൽകിയ ഉടൻ ആദ്യം പുക ഉരുകി സുതാര്യമാകുന്ന കപ്പാസിറ്ററാണ് ഷോർട്ട്. ചുറ്റുമുള്ളവ വെളുത്തുതന്നെ നിൽക്കും.'
-                    : 'The exact shorted capacitor liquefies its frosty white coating in under 0.2s, exposing the bare brown ceramic die while neighbors remain cold.'}
-                </p>
-              </div>
-
-              <div className="p-3 rounded-lg bg-indigo-950/40 border border-indigo-800/60 text-xs text-indigo-200">
-                <strong className="text-white block mb-0.5">{isMl ? 'വോൾട്ടേജ് ഇൻജക്ഷൻ റൂൾ:' : 'Safe Voltage Injection Rule:'}</strong>
-                {isMl
-                  ? 'പ്രൈമറി ലൈനിൽ (VBAT/VPH) 1.2V-ൽ തുടങ്ങുക. ഒരിക്കലും സെക്കൻഡറി ലൈനുകളിൽ 1.0V-ൽ കൂടുതൽ നൽകരുത്.'
-                  : 'Start at ~1.2V with a 2A limit on VBAT/VPH. NEVER exceed 1.0V on secondary CPU/logic rails.'}
-              </div>
-            </div>
-          )}
-        </div>
-
-        {/* Right Side: Detailed Modes, Specs & Bench Guidelines (7 cols) */}
-        <div className="lg:col-span-7 space-y-4">
-          {/* Tool Card Header */}
-          <div className="bg-slate-900 border border-slate-800 rounded-xl p-5 shadow-lg space-y-4">
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-slate-800 pb-3">
-              <div>
-                <span className="text-[10px] font-mono px-2 py-0.5 rounded bg-cyan-950 border border-cyan-800 text-cyan-400 font-bold uppercase tracking-wider">
-                  {isMl ? activeTool.tagMl : activeTool.tagEn}
-                </span>
-                <h3 className="text-lg font-bold text-white mt-1">
-                  {isMl ? activeTool.titleMl : activeTool.titleEn}
-                </h3>
-              </div>
-            </div>
-
-            <p className="text-xs text-slate-300 leading-relaxed">
-              {isMl ? activeTool.summaryMl : activeTool.summaryEn}
-            </p>
-
-            {/* Key Specs Bar */}
-            <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 pt-1">
-              {activeTool.keySpecs.map((spec, i) => (
-                <div key={i} className="p-2.5 rounded-lg bg-slate-950 border border-slate-800">
-                  <span className="text-[10px] font-medium text-slate-400 block truncate">
-                    {isMl ? spec.labelMl : spec.labelEn}
-                  </span>
-                  <span className="text-xs font-bold text-slate-200 block truncate mt-0.5">
-                    {isMl ? spec.valueMl : spec.valueEn}
-                  </span>
-                </div>
-              ))}
+              )}
             </div>
           </div>
-
-          {/* Practical Bench Modes & Testing Sequences */}
-          <div className="space-y-3">
-            <h4 className="text-xs font-bold text-slate-300 uppercase tracking-wider flex items-center gap-1.5">
-              <CheckCircle2 className="w-4 h-4 text-emerald-400" />
-              <span>{isMl ? 'പ്രധാന പരിശോധനാ രീതികളും റേഞ്ചുകളും' : 'Key Operating Modes & Measurement Guidelines'}</span>
-            </h4>
-
-            <div className="space-y-2.5">
-              {activeTool.modesOrSteps.map((step, idx) => (
-                <div
-                  key={idx}
-                  className="bg-slate-900 border border-slate-800 rounded-xl p-4 shadow-sm space-y-2 hover:border-slate-700 transition"
-                >
-                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-1">
-                    <span className="text-xs font-bold text-white flex items-center gap-1.5">
-                      <span className="w-5 h-5 rounded-full bg-slate-800 border border-slate-700 flex items-center justify-center text-[10px] text-cyan-300 font-mono">
-                        {idx + 1}
-                      </span>
-                      {isMl ? step.nameMl : step.nameEn}
-                    </span>
-
-                    <span className="font-mono text-xs font-bold px-2 py-0.5 rounded bg-slate-950 border border-slate-800 text-cyan-300 self-start sm:self-auto">
-                      {step.rangeOrValue}
-                    </span>
-                  </div>
-
-                  <p className="text-xs text-slate-300 leading-relaxed pl-6">
-                    {isMl ? step.techniqueMl : step.techniqueEn}
-                  </p>
-
-                  <div className="pl-6 pt-1">
-                    <div className="p-2 rounded bg-slate-950 border border-slate-800/80 text-[11px] text-emerald-400 font-mono flex items-start gap-1.5">
-                      <span className="font-bold text-slate-400 font-sans uppercase text-[10px]">{isMl ? 'ടിപ്പ്:' : 'Bench Tip:'}</span>
-                      <span>{isMl ? step.benchTipMl : step.benchTipEn}</span>
-                    </div>
-                  </div>
-                </div>
-              ))}
-            </div>
-          </div>
-
-          {/* Safety Warning Card */}
-          {activeTool.warningEn && (
-            <div className="p-4 rounded-xl bg-red-950/40 border border-red-800/80 text-xs text-red-200 flex items-start gap-3">
-              <ShieldAlert className="w-5 h-5 text-red-400 shrink-0 mt-0.5" />
-              <div>
-                <strong className="text-white block mb-0.5">
-                  {isMl ? 'ബെഞ്ച് സുരക്ഷാ മുന്നറിയിപ്പ്' : 'Bench Protection Protocol'}
-                </strong>
-                <p className="leading-relaxed">
-                  {isMl ? activeTool.warningMl : activeTool.warningEn}
-                </p>
-              </div>
-            </div>
-          )}
         </div>
-      </div>
       )}
     </div>
   );

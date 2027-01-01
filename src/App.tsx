@@ -60,9 +60,9 @@ export default function App() {
   // Load data on startup
   const reloadData = () => {
     // If bench data clear has not been triggered yet in this browser, perform it once
-    if (!localStorage.getItem('fixbench_bench_cleared_v4')) {
+    if (!localStorage.getItem('fixbench_bench_cleared_v5')) {
       clearAllData();
-      localStorage.setItem('fixbench_bench_cleared_v4', 'true');
+      localStorage.setItem('fixbench_bench_cleared_v5', 'true');
     }
     setBoards(getBoards());
     setParts(getSpareParts());

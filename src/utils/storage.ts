@@ -8,7 +8,7 @@ const KEYS = {
   PARTS: 'fixbench_parts_v1',
   JOBS: 'fixbench_jobs_v1',
   FAULTS: 'fixbench_faults_v1',
-  SOLUTIONS: 'fixbench_solutions_v1',
+  SOLUTIONS: 'mst_hw_solutions_v2',
 };
 
 // Hardware Solutions
@@ -313,7 +313,7 @@ export function resetFactoryData(): void {
     localStorage.removeItem('fixbench_courses_notes_v1');
     localStorage.removeItem('fixbench_ebook_progress_v1');
     localStorage.removeItem('fixbench_active_checklist');
-    localStorage.setItem('fixbench_bench_cleared_v4', 'true');
+    localStorage.setItem('fixbench_bench_cleared_v5', 'true');
   } catch {
     // ignore
   }
@@ -344,6 +344,7 @@ export function clearAllData(): void {
 
   try {
     localStorage.removeItem('mst_gr_models_worldwide_v1');
+    localStorage.removeItem('mst_fault_solutions_v1');
     localStorage.removeItem('mst_ai_chat_history');
     localStorage.removeItem('mst_gr');
     localStorage.removeItem('keypad_phones_custom_v1');
@@ -355,7 +356,7 @@ export function clearAllData(): void {
     localStorage.removeItem('mst_universal_entries_v3');
     localStorage.removeItem('fixbench_universal_list');
     localStorage.removeItem('mst_universal_entries_v2');
-    localStorage.setItem('fixbench_bench_cleared_v4', 'true');
+    localStorage.setItem('fixbench_bench_cleared_v5', 'true');
   } catch {
     // ignore
   }

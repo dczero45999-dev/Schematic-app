@@ -179,28 +179,34 @@ export type SolutionFaultType =
   | 'camera'
   | 'dead';
 
-export interface HardwareSolution {
+export type HardwareSection =
+  | 'Display Light'
+  | 'Touch Screen'
+  | 'Network / PA'
+  | 'Speaker / Mic'
+  | 'Wi-Fi / Bluetooth'
+  | 'Charging / USB'
+  | 'Display Graphics'
+  | 'SIM Card'
+  | 'Dead'
+  | 'Camera';
+
+export interface HardwareSolutionItem {
   id: string;
+  section: HardwareSection;
   brand: string;
-  brandGroup: string;
-  platform: PlatformType;
-  modelTitle: string;
-  faultCategory: SolutionFaultType;
-  titleEn: string;
-  titleMl: string;
-  symptomsEn: string;
-  symptomsMl: string;
-  stepsEn: string[];
-  stepsMl: string[];
-  jumperPointsEn: string;
-  jumperPointsMl: string;
-  keyVoltages: string;
-  expectedGR: string;
-  diagramStyle: 'charging' | 'light' | 'graphics' | 'touch' | 'network' | 'sim' | 'audio' | 'wifi' | 'camera' | 'dead';
-  photos?: string[];
+  title: string;
+  symptoms: string;
+  keyLines: string;
+  likelyParts: string;
+  steps: string[];
+  photoUrl?: string;
   userNotes?: string;
+  photos?: string[];
   updatedAt?: string;
 }
+
+export type HardwareSolution = HardwareSolutionItem;
 
 // Module 1: Tools & Meters Types
 export type ToolMeterType =
@@ -309,7 +315,36 @@ export interface FaultSolutionEntry {
   solutionSteps: string[];
   checkPoints: string;
 }
+// Module 19: Tools, Heat Presets & Workshop Advice
+export type ToolCategory =
+  | 'Diagnostics'
+  | 'Soldering & Rework'
+  | 'Opening & Prep'
+  | 'OCA & Display Refurb'
+  | 'Software & Flashing'
+  | 'Consumables & Safety';
 
+export interface ToolItem {
+  id: string;
+  name: string;
+  category: ToolCategory;
+  usage: string;
+  advisableTip: string;
+  examples?: string;
+}
 
+export interface HeatPresetItem {
+  id: string;
+  task: string;
+  hotAirTemp: string;
+  airflow: string;
+  ironTemp: string;
+  notes: string;
+}
 
-
+export interface ToolAdviceItem {
+  id: string;
+  type: 'Do' | 'Avoid';
+  title: string;
+  detail: string;
+}

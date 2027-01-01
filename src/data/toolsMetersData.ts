@@ -1,4 +1,577 @@
+export type ToolCategory =
+  | 'Diagnostics'
+  | 'Soldering & Rework'
+  | 'Opening & Prep'
+  | 'OCA & Display Refurb'
+  | 'Software & Flashing'
+  | 'Consumables & Safety';
+
 export interface ToolItem {
+  id: string;
+  name: string;
+  category: ToolCategory;
+  usage: string;
+  advisableTip: string;
+  examples?: string;
+}
+
+export interface HeatPresetItem {
+  id: string;
+  task: string;
+  hotAirTemp: string;
+  airflow: string;
+  ironTemp: string;
+  notes: string;
+}
+
+export interface ToolAdviceItem {
+  id: string;
+  type: 'Do' | 'Avoid';
+  title: string;
+  detail: string;
+}
+
+// =========================================================================
+// 1. ALL 46 PROFESSIONAL TOOLS & EQUIPMENT DIRECTORY
+// =========================================================================
+export const INITIAL_TOOLS: ToolItem[] = [
+  // ================= 1. DIAGNOSTICS (10 Tools) =================
+  {
+    id: 'tl-1',
+    name: 'Digital Multimeter (True RMS)',
+    category: 'Diagnostics',
+    usage: 'Measure diode-mode (GR) readings, DC voltage, resistance, and continuity across smartphone motherboard test points.',
+    advisableTip: 'Test GR with battery and charger disconnected. Always place RED probe on GND and BLACK probe on test line for forward PN-junction drop.',
+    examples: 'Sunshine DT-17N, Mechanic DT-19N, Fluke 15B+/17B+',
+  },
+  {
+    id: 'tl-2',
+    name: 'DC Power Supply (30V / 5A)',
+    category: 'Diagnostics',
+    usage: 'Power motherboards without battery, read boot current wave draw, and perform safe short-circuit voltage injection.',
+    advisableTip: 'Never exceed 4.2V on VBAT/VPH_PWR lines. Start low (1.0V–1.8V, 1A–2A limit) for short injection to prevent blown IC dies.',
+    examples: 'Korad KA3005D, Wanptek WPS305H, Sunshine P-3005',
+  },
+  {
+    id: 'tl-3',
+    name: '6-Port USB Power Detector & Fast-Charge Analyzer',
+    category: 'Diagnostics',
+    usage: 'Monitor real-time USB charging current (0A to 3A+) and identify handshake protocols (QC, PD, VOOC, AFC) without opening the phone.',
+    advisableTip: '0.00A indicates open port or blown OVP IC; 0.45A steady indicates fake charging (PMIC not bucking); 1.5A–2.5A indicates active fast charge handshake.',
+    examples: 'Sunshine SS-302D, Mechanic 861Pro, ChargerLAB POWER-Z',
+  },
+  {
+    id: 'tl-4',
+    name: 'Short Killer / Precision Voltage Injector',
+    category: 'Diagnostics',
+    usage: 'Inject regulated sub-2V high-current pulses into shorted capacitors and power lines to produce immediate localized thermal melt.',
+    advisableTip: 'NEVER inject higher voltage than the rail nominal rating (max 1.0V on CPU/RAM bucks, max 4.0V on VBAT). Always pulse momentarily.',
+    examples: 'Sunshine Short Killer, Kaisi Short Circuit Detector, Relife RL-084',
+  },
+  {
+    id: 'tl-5',
+    name: 'Thermal Imaging Camera (PCB Macro Focus)',
+    category: 'Diagnostics',
+    usage: 'Instant non-contact visual heat mapping to detect micro-leakage and direct shorts down to 10mA without guessing.',
+    advisableTip: 'Mount with a macro lens to focus on microscopic 0201/0402 caps. Compare suspicious spots against known-good board thermal signatures.',
+    examples: 'InfiRay P2 Pro, QianLi SuperCam X, Sunshine TB-01',
+  },
+  {
+    id: 'tl-6',
+    name: 'USB Rosin Atomizer Pen',
+    category: 'Diagnostics',
+    usage: 'Deposit an ultra-thin layer of white rosin vapor across suspected logic board regions for quick visual short hunting.',
+    advisableTip: 'Hold 1-2 cm above board so vapor settles velvety white. As soon as voltage is applied, the shorted component turns clear in 0.2s.',
+    examples: 'Mechanic Rosin Dispenser Pen, Sunshine S-918E, Relife RL-069A',
+  },
+  {
+    id: 'tl-7',
+    name: 'Digital Storage Oscilloscope (DSO 100MHz+)',
+    category: 'Diagnostics',
+    usage: 'Analyze dynamic clock pulses (32.768kHz sleep crystal, 19.2MHz SysClk), I2C/SPI serial communication, and MIPI differential packets.',
+    advisableTip: 'Always use 10X probe attenuation to avoid capacitive loading on sensitive high-speed crystal tracks.',
+    examples: 'Rigol DS1054Z, Hantek 2D72, FNIRSI 1014D',
+  },
+  {
+    id: 'tl-8',
+    name: 'LCR Digital Smart Tweezers',
+    category: 'Diagnostics',
+    usage: 'Rapidly test SMD capacitors, inductors, and resistors directly on logic board test points without desoldering.',
+    advisableTip: 'Discharge large filtering caps before testing capacitance to protect delicate tweezer input circuitry.',
+    examples: 'Miniware DT71, LCR-Reader-MPA, Sunshine Smart Tweezer',
+  },
+  {
+    id: 'tl-9',
+    name: 'Multi-Brand Battery Activation & Quick-Charge Jig',
+    category: 'Diagnostics',
+    usage: 'Re-activate deeply discharged 0V lithium-ion batteries and safely test battery terminal voltage and charging current.',
+    advisableTip: 'Do not leave aged or physically swollen batteries on boost mode for more than 5 minutes.',
+    examples: 'Sunshine SS-909, Mechanic BA27 / BA33, Kaisi K-9208',
+  },
+  {
+    id: 'tl-10',
+    name: 'Trinocular Stereo Microscope with 0.5X Barlow Lens & LED Ring',
+    category: 'Diagnostics',
+    usage: 'High-magnification optical inspection of micro-cracks, burnt pads, torn flex traces, solder bridging, and BGA ball alignment.',
+    advisableTip: 'Use a 0.5X or 0.7X Barlow lens to double the working clearance underneath, leaving ample room for hot air rework nozzles and irons.',
+    examples: 'Sunshine SZM45T-B1, Mechanic MC75T, AmScope SM-4TP',
+  },
+
+  // ================= 2. SOLDERING & REWORK (10 Tools) =================
+  {
+    id: 'tl-11',
+    name: 'Digital Hot Air Rework Station (1000W High Flow)',
+    category: 'Soldering & Rework',
+    usage: 'Desolder and resolder SMD passives, RF shields, FPC connectors, and BGA chips with precise digital temperature and airflow curves.',
+    advisableTip: 'Pre-warm the board perimeter before lifting large ICs; maintain 90° perpendicular nozzle angle and never scrape forcibly.',
+    examples: 'Quick 861DW (1000W), Sugon 8620DX, Atten ST-862D',
+  },
+  {
+    id: 'tl-12',
+    name: 'High-Frequency Precision Micro-Soldering Station',
+    category: 'Soldering & Rework',
+    usage: 'Nano-soldering jumper wires, rebuilding torn pads, touch-up FPC pins, and micro-wicking logic board ground pads.',
+    advisableTip: 'Use C210 cartridge for fine jumper work (0.01mm/0.02mm) and C245 cartridge for heavy ground thermal mass pads.',
+    examples: 'JBC CD-2BQF, Aixun T3A/T3B, Sugon T26D',
+  },
+  {
+    id: 'tl-13',
+    name: 'Intelligent Preheating / Heating Platform',
+    category: 'Soldering & Rework',
+    usage: 'Even bottom heating of motherboards to prevent thermal shock, board bending, and layer blister during CPU/BGA rework.',
+    advisableTip: 'Set bottom plate between 130°C–160°C to allow lower top-side hot air temperatures and reduce stress on adjacent glued chips.',
+    examples: 'Miniware MHP30, Sunshine SS-T12A modular series, Mechanic ET-10',
+  },
+  {
+    id: 'tl-14',
+    name: 'Multi-Axis Motherboard PCB Fixture & Clamp',
+    category: 'Soldering & Rework',
+    usage: 'Firmly clamp and stabilize irregularly shaped Android smartphone logic boards during high-temperature rework.',
+    advisableTip: 'Choose synthetic stone or ceramic-composite fixtures that resist up to 500°C without transferring excessive heat to the table.',
+    examples: 'Mechanic Universal Fixture MR6, Sunshine SS-601B, QianLi iClamp',
+  },
+  {
+    id: 'tl-15',
+    name: 'Ultra-Fine Titanium Anti-Magnetic Tweezers',
+    category: 'Soldering & Rework',
+    usage: 'Place microscopic 01005/0201 SMD parts, handle delicate 0.009mm jumper wire, and lift melted BGA ICs vertically.',
+    advisableTip: 'Keep tips protected with silicone sleeve when not in use. Clean flux residue with alcohol wipes; never bend tips on shield frames.',
+    examples: '2UUL Ti-Tweezers, Mechanic 009 King, Relife RT-14A',
+  },
+  {
+    id: 'tl-16',
+    name: 'Leaded / Lead-Free Precision Solder Wire (63/37 & SAC305)',
+    category: 'Soldering & Rework',
+    usage: 'Create reliable low-resistance electrical joints, tin pad surfaces, and bridge micro jumper points.',
+    advisableTip: '0.3mm to 0.5mm 63/37 Sn/Pb alloy flows smoothly at 183°C. For lead-free compliance, use Sn96.5/Ag3.0/Cu0.5.',
+    examples: 'Mechanic Sn63/Pb37 0.3mm, Relife RL-440, Kester 44',
+  },
+  {
+    id: 'tl-17',
+    name: 'Low-Melting Bismuth Solder Alloy (138°C)',
+    category: 'Soldering & Rework',
+    usage: 'Lower the effective melting point of high-temperature factory solder pads (FPC connectors, charging ports, sensitive camera sockets).',
+    advisableTip: 'Thoroughly wick away all low-melt alloy before installing the final new part; residual bismuth makes joints brittle over time.',
+    examples: 'Mechanic 138°C Low-Melt Paste/Wire, Relife RL-404, Chip Quik SMD291',
+  },
+  {
+    id: 'tl-18',
+    name: 'No-Clean RMA / NC Rosin Soldering Flux',
+    category: 'Soldering & Rework',
+    usage: 'Prevent metal oxidation, reduce surface tension, and ensure smooth spherical BGA solder ball formation during reflow.',
+    advisableTip: 'Use syringe plunger with curved metal needle for exact drop dosing. Keep flux away from microphone acoustic mesh holes.',
+    examples: 'Amtech NC-559-V2-TF, Kingbo RMA-218, Relife RL-422-IM',
+  },
+  {
+    id: 'tl-19',
+    name: 'Desoldering Copper Wick / Braid (0.8mm - 2.5mm)',
+    category: 'Soldering & Rework',
+    usage: 'Remove excess solder and flatten BGA pads on PCBs and IC chips before reballing.',
+    advisableTip: 'Add fresh flux before wicking. Glide the iron flat over the braid; never drag dry braid across delicate logic board pads.',
+    examples: 'Goot Wick CP-2015, Sunshine SS-033, Relife RL-2015',
+  },
+  {
+    id: 'tl-20',
+    name: 'Universal Magnetic BGA Reballing Stencil & Base Set',
+    category: 'Soldering & Rework',
+    usage: 'Align and reball solder paste grids onto power ICs, audio codecs, charging ICs, baseband modems, and CPUs.',
+    advisableTip: 'Ensure 0.12mm Japanese steel stencils with anti-bulging square holes. Blot excess solvent from solder paste with tissue before spreading.',
+    examples: 'Amaoe Universal Android Stencils, QianLi Black Stencil Set, Mechanic Stencils',
+  },
+
+  // ================= 3. OPENING & PREP (6 Tools) =================
+  {
+    id: 'tl-21',
+    name: 'Digital Vacuum LCD Screen / Back Cover Heating Separator Plate',
+    category: 'Opening & Prep',
+    usage: 'Soften waterproof adhesive around Android rear glass, battery covers, and front display assemblies with built-in vacuum suction.',
+    advisableTip: 'Set temperature between 80°C and 85°C for 3–5 minutes. Avoid exceeding 90°C to prevent backlight polarizer yellowing on LCD panels.',
+    examples: 'Sunshine S-918K, UYUE 948T, Mechanic 361 Pro',
+  },
+  {
+    id: 'tl-22',
+    name: 'Ultra-Thin Flexible Curved-Screen Steel Pry Blades',
+    category: 'Opening & Prep',
+    usage: 'Slice through factory adhesive gaskets on modern curved OLED edges and tight back panels without cracking glass.',
+    advisableTip: 'Dip tip slightly in IPA (alcohol) to neutralize glue friction; insert at a shallow angle and never lever against inner OLED panel.',
+    examples: 'Mechanic King Kong Blade, QianLi Curved Screen Disassembly Card, Sunshine SS-027',
+  },
+  {
+    id: 'tl-23',
+    name: 'Anti-Static Anti-Scratch Plastic Spudgers & Opening Picks',
+    category: 'Opening & Prep',
+    usage: 'Safely disconnect battery flex connectors, camera FPCs, display sockets, and antenna cables without shorting pins or marring frames.',
+    advisableTip: 'Never use metal tweezers or steel blades to pop open live battery connectors; ESD plastic prevents accidental trace shorts.',
+    examples: 'QianLi iPry, Relife RL-068, Mechanic Plastic Triangle Picks',
+  },
+  {
+    id: 'tl-24',
+    name: 'Ergonomic Heavy-Duty Suction Cup Plier Clamp',
+    category: 'Opening & Prep',
+    usage: 'Deliver even perpendicular tensile pull to safely pop stubborn screen assemblies and tight glued rear panels.',
+    advisableTip: 'Lock suction cups near the frame edge; ensure vacuum lever is fully engaged before pulling.',
+    examples: 'Jakemy JM-OP05, Sunshine SS-040, Kaisi Suction Clamp',
+  },
+  {
+    id: 'tl-25',
+    name: 'Heated Ultrasonic Cleaner Tank (35W / 60W)',
+    category: 'Opening & Prep',
+    usage: 'Clean water-damaged logic boards, remove corrosion underneath BGA chips, and eliminate flux residue.',
+    advisableTip: 'Submerge stripped boards in specialized PCB cleaning liquid or 99% IPA. Run 3-minute cycles; remove microphones and cameras first.',
+    examples: 'Baku BK-9050, Sunshine SS-6508, Codyson Ultrasonic',
+  },
+  {
+    id: 'tl-26',
+    name: 'High-Speed Rechargeable Electric Micro-Grinder / Dremel Pen',
+    category: 'Opening & Prep',
+    usage: 'Cut stubborn soldered RF shields, mill away stripped screws, and polish cut logic board edges.',
+    advisableTip: 'Use miniature tungsten carbide burrs at low vibration; shield board components with Kapton tape to catch conductive metal dust.',
+    examples: 'QianLi iTool Dremel Pen, Sunshine SS-101A, Mechanic Grinder',
+  },
+
+  // ================= 4. OCA & DISPLAY REFURB (6 Tools) =================
+  {
+    id: 'tl-27',
+    name: 'Electric OCA Glue Remover Motor Tool',
+    category: 'OCA & Display Refurb',
+    usage: 'Effortlessly roll up and spin off stubborn old OCA glue and polarizing residue from separated LCD/OLED glass.',
+    advisableTip: 'Run motor clockwise/counter-clockwise with light horizontal sweeps; do not press down against bare display digitizer.',
+    examples: 'Sunshine S-918B, Mechanic IR10 Pro, Relife RL-056B',
+  },
+  {
+    id: 'tl-28',
+    name: 'Automatic Vacuum OCA Laminating Machine',
+    category: 'OCA & Display Refurb',
+    usage: 'Laminate replacement glass and OCA film onto phone display panels in a vacuum chamber with zero initial bubbles.',
+    advisableTip: 'Verify vacuum pressure reaches -98kPa before rubber press descends; calibrate sponge mould height for each screen thickness.',
+    examples: 'MT-102 Mini Laminator, Sunshine S-918F Plus, Forward Blue Laminator',
+  },
+  {
+    id: 'tl-29',
+    name: 'Air Bubble Remover Autoclave De-Bubbler Tank',
+    category: 'OCA & Display Refurb',
+    usage: 'Eliminate microscopic air pockets remaining in laminated OCA displays using 5-6 bar heated air compression.',
+    advisableTip: 'Run for 8–12 minutes at 45°C–50°C under 0.5–0.6 MPa pressure. Never exceed 60°C to prevent LCD discoloration.',
+    examples: 'Sunshine S-918L, Mechanic iBubble, YMJ Bubble Remover',
+  },
+  {
+    id: 'tl-30',
+    name: 'Ultra-High-Tensile Golden Molybdenum Wire (0.028mm / 0.035mm)',
+    category: 'OCA & Display Refurb',
+    usage: 'Slice cleanly through the glue bond between cracked top glass and the fragile underlying display digitizer.',
+    advisableTip: 'Pull wire horizontally flat against the heated separation plate; avoid angling upward to prevent slicing into polarizer layers.',
+    examples: 'Sunshine SS-051 (0.03mm), Mechanic Golden Wire, Relife RL-059',
+  },
+  {
+    id: 'tl-31',
+    name: 'Universal Phone Display OCA Film Positioning & Alignment Mold',
+    category: 'OCA & Display Refurb',
+    usage: 'Precisely register and bond replacement glass lenses to OLED/LCD panels with sub-millimeter edge symmetry.',
+    advisableTip: 'Clean screen with anti-dust cloth in a laminar flow booth before placing in alignment mould.',
+    examples: 'QianLi Universal Alignment Mold, Mechanic Screen Positioner, Sunshine Universal Fixture',
+  },
+  {
+    id: 'tl-32',
+    name: 'Dust-Free Cleanroom Workbench (HEPA Filter Laminar Flow)',
+    category: 'OCA & Display Refurb',
+    usage: 'Provide a pressurized stream of particulate-free air to eliminate dust specks during glass lamination and screen refurbishing.',
+    advisableTip: 'Run fan unit 5 minutes before beginning glass assembly; use green dust-detection LED light strip to spot stray fibers.',
+    examples: 'Sunshine SS-917C Dust-Free Booth, Mechanic Clean Room Bench, Relife RL-918',
+  },
+
+  // ================= 5. SOFTWARE & FLASHING (6 Tools) =================
+  {
+    id: 'tl-33',
+    name: 'Qualcomm 9008 EDL Deep Flash Auto-Boot Cable',
+    category: 'Software & Flashing',
+    usage: 'Force Qualcomm Snapdragon Android devices (Xiaomi, Vivo, Oppo, Realme, OnePlus) into Emergency Download Mode (EDL 9008) without test points.',
+    advisableTip: 'Hold the cable push-button for 5 seconds while plugging into PC USB, then release to trigger HS-USB QDLoader 9008 port.',
+    examples: 'QianLi EDL Cable, Sunshine SS-905D, Hydra EDL Cable',
+  },
+  {
+    id: 'tl-34',
+    name: 'ISP / eMMC / UFS Chip-Off High-Speed Programmer Box',
+    category: 'Software & Flashing',
+    usage: 'Read/write health partitions, repair RPMB corruptions, flash dead bootloaders, and recover data via direct motherboard ISP test points.',
+    advisableTip: 'Keep DAT0, CMD, CLK, and VCC/VCCQ jumper wires under 5cm in length to maintain high-frequency signal integrity.',
+    examples: 'EasyJTAG Plus, Medusa Pro II, UFi Box',
+  },
+  {
+    id: 'tl-35',
+    name: 'Multi-Boot Android Test & Factory Mode Jig Hub',
+    category: 'Software & Flashing',
+    usage: 'Hardware jig box for putting Samsung into Odin Download Mode, MTK devices into BROM mode, and Spreadtrum/Unisoc into Diag mode.',
+    advisableTip: 'Connect ground first; choose 300K / 523K / 619K resistance modes for Samsung Download / UART modes.',
+    examples: 'Z3X Micro UART Jig, Chimera Multi-Port Cable, Octoplus Cable Set',
+  },
+  {
+    id: 'tl-36',
+    name: 'Dedicated Bench Diagnostic PC / Laptop (Windows 10/11 64-bit)',
+    category: 'Software & Flashing',
+    usage: 'Run board schematic viewers (Pragmafix, Borneo, ZXW, XinZhiZao), flashing tools, and USB diagnostic suites.',
+    advisableTip: 'Disable Windows Driver Signature Enforcement when installing specialized MediaTek / Qualcomm VCOM USB drivers.',
+    examples: 'Lenovo ThinkPad / Dell Latitude with dedicated USB 3.0 controller ports',
+  },
+  {
+    id: 'tl-37',
+    name: 'Professional Multi-Brand Hardware Security Dongles',
+    category: 'Software & Flashing',
+    usage: 'FRP bypass, bootloader unlock, flash repair, IMEI NVRAM restore, and firmware flashing across all major Android OEM platforms.',
+    advisableTip: 'Keep dongle firmware and client software updated; always back up modem EFS / QCN / NVRAM partitions before flashing.',
+    examples: 'UnlockTool, UMT (Ultimate Multi Tool), Hydra Tool, Chimera Tool',
+  },
+  {
+    id: 'tl-38',
+    name: 'High-Speed Shielded USB Type-C & Micro-USB Data Flashing Cables',
+    category: 'Software & Flashing',
+    usage: 'High-integrity data transfer preventing sudden disconnections during critical multi-gigabyte Android firmware flashes.',
+    advisableTip: 'Use cables with 24AWG power cores and braided shielding under 1 meter in length; discard cables with loose port latch springs.',
+    examples: 'Baseus Kevlar Fast-Data, Anker PowerLine III, Mechanic High-Speed Flash Cable',
+  },
+
+  // ================= 6. CONSUMABLES & SAFETY (8 Tools) =================
+  {
+    id: 'tl-39',
+    name: '99.9% High-Purity Isopropyl Alcohol (IPA)',
+    category: 'Consumables & Safety',
+    usage: 'Strip away dried flux, dissolve frame glue adhesives, and evaporate moisture from liquid-damaged motherboards.',
+    advisableTip: 'Always use ESD squeeze dispenser bottle with needle nozzle. Never spray IPA directly into acoustic mic holes or camera lens housings.',
+    examples: 'Sunshine S-901 IPA Bottle, MG Chemicals 99.9% IPA, Mechanic Pure IPA',
+  },
+  {
+    id: 'tl-40',
+    name: 'UV Curable Solder Mask Insulating Resin & 3W UV Lamp',
+    category: 'Consumables & Safety',
+    usage: 'Insulate jumper wires, cover exposed copper ground planes, and secure rebuilt BGA solder pads against accidental bridges.',
+    advisableTip: 'Apply microscopic dab with needle tip, stretch jumper wire taut, and cure under 395nm UV torch for 10–15 seconds until rock solid.',
+    examples: 'Mechanic UV Solder Mask (Green/Black), Sunshine SS-014 UV Curing Light',
+  },
+  {
+    id: 'tl-41',
+    name: 'High-Temperature Polyimide Kapton Insulating Tape',
+    category: 'Consumables & Safety',
+    usage: 'Protect heat-sensitive plastic connectors, microphones, and camera sockets from direct hot air exposure during rework up to 300°C.',
+    advisableTip: 'Smooth down tape edges firmly so stray hot air cannot slip underneath and melt plastic connector latches.',
+    examples: '3M Polyimide Kapton Tape, Sunshine High-Temp Tape, Relife RL-064',
+  },
+  {
+    id: 'tl-42',
+    name: 'Pure Copper Foil EMI & Heat Dissipation Shielding Tape',
+    category: 'Consumables & Safety',
+    usage: 'Bridge RF shield ground enclosures, shield sensitive audio circuits, and channel heat away from processor chips.',
+    advisableTip: 'Solder foil edges to ground pad rim for solid RF grounding; ensure conductive adhesive side contacts clean metal.',
+    examples: '3M Copper Foil Tape, Mechanic Conductive Shielding Tape',
+  },
+  {
+    id: 'tl-43',
+    name: 'ESD Grounding Wrist Strap & Conductive Bench Mat',
+    category: 'Consumables & Safety',
+    usage: 'Safely dissipate electrostatic charges from the technician body to true earth ground before touching sensitive CMOS ICs.',
+    advisableTip: 'Verify 1 Megaohm safety resistor inside strap wire; clip grounding snap firmly to verified earth ground point.',
+    examples: 'Hakko ESD Safe Mat, Sunshine Antistatic Mat, 3M Static Control',
+  },
+  {
+    id: 'tl-44',
+    name: 'Heat-Resistant Magnetic Silicone Project Mat (500°C)',
+    category: 'Consumables & Safety',
+    usage: 'Organize disassembled screws, components, and tools on an insulated surface that withstands direct soldering iron contact.',
+    advisableTip: 'Group screws by section into numbered magnetic compartments to prevent long-screw damage into PCB display tracks.',
+    examples: 'Mechanic S-160 Magnetic Mat, Sunshine S-160, Relife RL-004M',
+  },
+  {
+    id: 'tl-45',
+    name: 'Heavy-Duty Workbench Fume Extractor / Smoke Absorber',
+    category: 'Consumables & Safety',
+    usage: 'Filter out hazardous rosin fumes, lead vapors, and volatilized flux particulates directly at the soldering iron tip.',
+    advisableTip: 'Position flexible suction hood within 5cm–10cm of the PCB; replace activated carbon / HEPA filter quarterly.',
+    examples: 'Sunshine SS-6604 Fume Extractor, Quick 6101A, Kaisi K-618',
+  },
+  {
+    id: 'tl-46',
+    name: 'Fireproof Lithium Battery Safety Bag & Ceramic Safety Scissors',
+    category: 'Consumables & Safety',
+    usage: 'Safe isolation and storage of punctured, swollen, or smoking lithium-ion battery packs to prevent workshop fires.',
+    advisableTip: 'Use non-conductive ceramic scissors to cut battery flexes; never pierce swollen lithium battery pouches with metal tools.',
+    examples: 'Lipo Guard Fireproof Battery Bag, QianLi Ceramic Non-Conductive Scissors, Mechanic Fireproof Bag',
+  },
+];
+
+// =========================================================================
+// 2. SMD REWORK HEAT & AIRFLOW PRESET BENCHMARKS (10 Profiles)
+// =========================================================================
+export const INITIAL_HEAT_PRESETS: HeatPresetItem[] = [
+  {
+    id: 'ht-1',
+    task: 'Back Glass / Screen Adhesive Softening',
+    hotAirTemp: '80°C – 90°C',
+    airflow: '30% – 40%',
+    ironTemp: 'N/A',
+    notes: 'Heat evenly around perimeter in sweeping motions. Never hover on one spot. Softens polyurethane/acrylic tape without distorting plastic chassis or polarizer.',
+  },
+  {
+    id: 'ht-2',
+    task: 'SMD 0201 / 0402 Cap, Resistor, Diode Removal',
+    hotAirTemp: '300°C – 320°C',
+    airflow: '20% – 30%',
+    ironTemp: '320°C – 340°C',
+    notes: 'Use low airflow so micro passives do not fly away. Apply drop of flux; nudge with fine curved tweezers before lifting.',
+  },
+  {
+    id: 'ht-3',
+    task: 'Plastic FPC Connector Removal & Replacement',
+    hotAirTemp: '280°C – 310°C',
+    airflow: '30% – 40%',
+    ironTemp: '300°C – 320°C',
+    notes: 'Shield neighboring connectors with Kapton tape or heat sink. Pre-tin anchor legs with 138°C low-melt alloy. Heat predominantly from board underside if clear.',
+  },
+  {
+    id: 'ht-4',
+    task: 'USB-C & Micro-USB Charging Port Replacement',
+    hotAirTemp: '330°C – 350°C',
+    airflow: '40% – 50%',
+    ironTemp: '340°C – 360°C',
+    notes: 'Pre-tin heavy ground anchor legs with low-melt 138°C solder alloy. Heat from underside or perimeter; protect inner plastic tongue from direct hot air blast.',
+  },
+  {
+    id: 'ht-5',
+    task: 'Metal RF Shields / Can Removal (Desoldering)',
+    hotAirTemp: '350°C – 380°C',
+    airflow: '60% – 70%',
+    ironTemp: '360°C – 380°C',
+    notes: 'Apply generous flux along shield perimeter seam. Circular hot air pattern around shield edge; gently lift with pry blade once perimeter solder turns liquid.',
+  },
+  {
+    id: 'ht-6',
+    task: 'Standard BGA ICs (PMIC, Audio Codec, Wi-Fi IC)',
+    hotAirTemp: '330°C – 350°C',
+    airflow: '40% – 50%',
+    ironTemp: '330°C – 350°C',
+    notes: 'Apply NC flux around IC perimeter. Heat in smooth circular motion for 25-35s. Gently nudge corner with tweezers; lift vertically only when IC floats freely.',
+  },
+  {
+    id: 'ht-7',
+    task: 'CPU / UFS Underfill Black Glue Removal',
+    hotAirTemp: '220°C – 240°C',
+    airflow: '30% – 35%',
+    ironTemp: 'N/A',
+    notes: 'Soften epoxy glue without melting solder balls underneath. Gently scrape along chip border using 007 hook blade; do not dig into PCB copper mask.',
+  },
+  {
+    id: 'ht-8',
+    task: 'CPU / RAM / UFS Sandwiched BGA Chip Lifting',
+    hotAirTemp: '340°C – 365°C',
+    airflow: '50% – 60%',
+    ironTemp: '340°C – 360°C',
+    notes: 'Use preheating plate set to 150°C below board. Heat CPU evenly with circular motions for 45-60s. Slip ultra-thin curved blade underneath once solder liquefies.',
+  },
+  {
+    id: 'ht-9',
+    task: 'Micro-Soldering Iron Pad Cleaning & Wicking',
+    hotAirTemp: 'N/A',
+    airflow: 'N/A',
+    ironTemp: '320°C – 350°C',
+    notes: 'Apply ample tacky flux. Lay fresh desoldering braid flat on pads. Gently glide knife/chisel tip iron across braid; never drag dry braid across board.',
+  },
+  {
+    id: 'ht-10',
+    task: 'BGA Stencil Reballing (Direct Heat / Hot Air)',
+    hotAirTemp: '280°C – 300°C',
+    airflow: '20% – 30%',
+    ironTemp: 'N/A',
+    notes: 'Use 183°C solder paste blotted dry of excess oil. Hold stencil flat with tweezers. Heat nozzle from 3-4 cm away with low airflow until all spheres turn glossy silver.',
+  },
+];
+
+// =========================================================================
+// 3. WORKSHOP BENCH ADVICE & SAFETY PROTOCOLS (10 Guidelines)
+// =========================================================================
+export const INITIAL_TOOL_ADVICE: ToolAdviceItem[] = [
+  {
+    id: 'adv-1',
+    type: 'Do',
+    title: 'Always Measure Diode Drop (GR) in Reverse Bias',
+    detail: 'Place the RED multimeter probe on Motherboard Ground (GND) and probe the signal line with the BLACK probe. This forward-biases the internal IC protection diode and yields an accurate reading between 0.250V and 0.750V.',
+  },
+  {
+    id: 'adv-2',
+    type: 'Avoid',
+    title: 'Never Exceed Nominal Voltage During Short Injection',
+    detail: 'Injecting 4V into a 1.0V CPU or RAM power rail instantly destroys the processor die. Always confirm schematic line voltage limits before injecting current, and limit injection to max 1.0V–1.2V on secondary buck lines.',
+  },
+  {
+    id: 'adv-3',
+    type: 'Do',
+    title: 'Clean Away Low-Melt Bismuth Alloy Thoroughly',
+    detail: '138°C bismuth solder degrades joint structural strength and becomes brittle under thermal expansion over time. Always wick pads clean with copper braid and re-solder with standard 183°C or SAC305 solder.',
+  },
+  {
+    id: 'adv-4',
+    type: 'Avoid',
+    title: 'Never Use Metal Tweezers on Live Battery FPC Connectors',
+    detail: 'Prying battery connectors with metallic tools shorts VBAT directly to GND or nearby data lines, instantly blowing OVP chips or burning the main power management IC.',
+  },
+  {
+    id: 'adv-5',
+    type: 'Do',
+    title: 'Utilize a 0.5X / 0.7X Barlow Lens on Stereo Microscopes',
+    detail: 'A Barlow reduction lens doubles the physical vertical clearance between objective lens and motherboard, giving your hot air nozzle, tweezers, and soldering iron comfortable working room without bumping the optics.',
+  },
+  {
+    id: 'adv-6',
+    type: 'Avoid',
+    title: 'Never Blow Hot Air Directly Into Acoustic Microphones',
+    detail: 'Digital MEMS microphones have an acoustic inlet hole. Hot air or flux vapor entering the hole instantly ruptures the fragile internal silicon diaphragm. Always mask microphones with Kapton tape or a heat shield coin.',
+  },
+  {
+    id: 'adv-7',
+    type: 'Do',
+    title: 'Use Rosin Vapor or Thermal Camera for Micro-Shorts',
+    detail: 'Blindly replacing ICs wastes hours. Rosin fog or a thermal camera pinpoints the exact 0201 capacitor glowing hot in under 1 second without subjecting the board to destructive excessive current.',
+  },
+  {
+    id: 'adv-8',
+    type: 'Avoid',
+    title: 'Never Lever or Dig Stiff Blades Under Glued BGA ICs',
+    detail: 'Lifting a BGA chip before all solder balls have completely liquefied tears copper pads off the logic board, requiring tedious micro-jumper reconstruction. Wait until the IC floats freely on its solder balls.',
+  },
+  {
+    id: 'adv-9',
+    type: 'Do',
+    title: 'Always Store Punctured or Swollen Batteries in Fireproof Bags',
+    detail: 'Damaged lithium-ion pouch cells can undergo violent thermal runaway minutes or hours after puncture. Keep sand buckets and fireproof isolation pouches near the bench, and use ceramic non-conductive scissors.',
+  },
+  {
+    id: 'adv-10',
+    type: 'Avoid',
+    title: 'Never Drag Dry Desoldering Braid Across Logic Board Pads',
+    detail: 'Wicking without adequate tacky flux causes the copper braid to weld itself to delicate logic board pads. If pulled dry, the pad peels right off the board. Always keep braid flooded with flux.',
+  },
+];
+
+// =========================================================================
+// 4. INTERACTIVE BENCH METERS SIMULATOR DATA (Preserved for Live Sim Mode)
+// =========================================================================
+export interface InteractiveMeterItem {
   id: string;
   toolType: 'multimeter' | 'power_supply' | 'usb_meter' | 'smd_station' | 'oscilloscope' | 'thermal_rosin';
   titleEn: string;
@@ -22,7 +595,7 @@ export interface ToolItem {
   warningMl?: string;
 }
 
-export const TOOLS_METERS_DATA: ToolItem[] = [
+export const TOOLS_METERS_DATA: InteractiveMeterItem[] = [
   {
     id: 'tool_multimeter',
     toolType: 'multimeter',
@@ -194,7 +767,7 @@ export const TOOLS_METERS_DATA: ToolItem[] = [
         readingStatus: 'leakage',
         techniqueEn: 'Phone shows charging animation, but battery percentage drains or does not rise.',
         techniqueMl: 'ഫോണിൽ ചാർജ്ജ് ആകുന്നത് കാണാം, എന്നാൽ ചാർജ്ജ് കൂടില്ല അല്ലെങ്കിൽ ബാറ്ററി പെട്ടെന്ന് ഇറങ്ങും.',
-        benchTipEn: 'Defective Charging IC (PMI632, BQ25890, Tristar/Hydra), damaged switching choke coil, or broken battery ID/thermal pin.',
+        benchTipEn: 'Defective Charging IC (PMI632, BQ25890, SM5713), damaged switching choke coil, or broken battery ID/thermal pin.',
         benchTipMl: 'ചാർജ്ജിംഗ് ഐ.സി തകരാർ, ചാർജ്ജിംഗ് കോയിൽ ഇളകി, അല്ലെങ്കിൽ ബാറ്ററി ഐഡി ലൈൻ കണക്ഷൻ വിട്ടു.',
       },
       {
@@ -369,7 +942,7 @@ export const TOOLS_METERS_DATA: ToolItem[] = [
         readingStatus: 'short',
         techniqueEn: 'Connect DC Power Supply: Black clip to chassis Ground (GND). Red probe touch the shorted rail test point or positive capacitor pad.',
         techniqueMl: 'ഡിസി പവർ സപ്ലൈയിലെ ബ്ലാക്ക് വയർ ഗ്രൗണ്ടിലും, റെഡ് പ്രോബ് ഷോർട്ട് ആയ ലൈനിലും ടച്ച് ചെയ്യുക.',
-        benchTipEn: 'Observe carefully! The exact shorted ceramic capacitor will instantly turn clear amber as the white frost melts in 0.2 seconds.Surrounding components stay frosted white.',
+        benchTipEn: 'Observe carefully! The exact shorted ceramic capacitor will instantly turn clear amber as the white frost melts in 0.2 seconds. Surrounding components stay frosted white.',
         benchTipMl: 'ശ്രദ്ധിച്ച് നോക്കുക! ഷോർട്ട് ആയ കപ്പാസിറ്റർ 0.2 സെക്കൻഡിനകം വെളുത്ത പുക ഉരുകി സുതാര്യമാകും. ബാക്കിയുള്ളവ വെളുത്തുതന്നെ നിൽക്കും.',
       },
       {
