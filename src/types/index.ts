@@ -262,6 +262,31 @@ export interface KeypadModel {
 }
 
 // Module 15: Phone Health Checkup
+export type CheckupCategory =
+  | 'Battery & Power'
+  | 'Charging & USB'
+  | 'Display & Touch'
+  | 'Audio & Mic'
+  | 'Camera & Sensors'
+  | 'Network & SIM'
+  | 'Storage & Performance'
+  | 'Board-Level & RF (Advanced)'
+  | 'Pre-Delivery QA';
+
+export type CheckLevel = 'Standard' | 'Advanced';
+export type CheckStatus = 'pending' | 'pass' | 'fail';
+
+export interface HealthCheckItem {
+  id: string;
+  category: CheckupCategory;
+  level: CheckLevel;
+  title: string;
+  method: string;
+  passCriteria: string;
+  status: CheckStatus;
+  note?: string;
+}
+
 export interface HardwareTestTile {
   id: string;
   nameEn: string;
@@ -347,4 +372,27 @@ export interface ToolAdviceItem {
   type: 'Do' | 'Avoid';
   title: string;
   detail: string;
+}
+
+// Module 20: Parts & Price List (INR)
+export type InrPartCategory =
+  | 'Display / Combo'
+  | 'Battery'
+  | 'CC Board / Charging'
+  | 'Speaker / Mic / Ringer'
+  | 'IC & Board Parts'
+  | 'Body / Back Panel / Keys';
+
+export interface PartPriceItem {
+  id: string;
+  category: InrPartCategory;
+  brand: string;
+  modelOrPart: string;
+  quality: string;
+  priceInr: number;
+  maxPriceInr?: number;
+  supplierRef: string;
+  notes?: string;
+  wholesalePrice?: number;
+  retailCharge?: number;
 }

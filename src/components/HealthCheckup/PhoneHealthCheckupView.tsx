@@ -1,30 +1,46 @@
-import React, { useState, useEffect, useRef } from 'react';
-import { Language, HardwareTestTile } from '../../types';
+import React, { useState, useEffect, useRef, useMemo } from 'react';
+import { Language } from '../../types';
 import { translations } from '../../i18n/translations';
+import {
+  CHECKUP_CATEGORIES,
+  CheckupCategory,
+  CheckLevel,
+  CheckStatus,
+  HealthCheckItem,
+  getStoredHealthCheckup,
+  saveStoredHealthCheckup,
+  INITIAL_HEALTH_CHECKUP,
+} from '../../data/healthCheckupData';
 import {
   Activity,
   Smartphone,
   Cpu,
   Battery,
   BatteryCharging,
-  Maximize2,
+  Zap,
+  Tv,
   Volume2,
-  Vibrate,
   Camera,
   Wifi,
+  Layers,
+  ShieldCheck,
   CheckCircle2,
   XCircle,
-  AlertTriangle,
+  Clock,
   RotateCcw,
-  Copy,
-  Check,
-  Sparkles,
   Share2,
-  Tv,
+  Check,
   Fingerprint,
-  Info,
+  ChevronDown,
+  ChevronRight,
+  Edit3,
   X,
+  Search,
+  Sparkles,
+  Sliders,
+  Vibrate,
   VolumeX,
+  Maximize2,
 } from 'lucide-react';
 
 interface PhoneHealthCheckupViewProps {
@@ -47,20 +63,55 @@ export const PhoneHealthCheckupView: React.FC<PhoneHealthCheckupViewProps> = ({ 
   const t = translations[lang];
   const isMl = lang === 'ml';
 
-  // Device Stats
+  // 1. Load and persist 36 checklist items
+  const [items, setItems] = useState<HealthCheckItem[]>(() => getStoredHealthCheckup());
+
+  useEffect(() => {
+    saveStoredHealthCheckup(items);
+  }, [items]);
+
+  // 2. Level filter state: 'All' | 'Standard' | 'Advanced'
+  const [levelFilter, setLevelFilter] = useState<'All' | CheckLevel>('All');
+  const [searchQuery, setSearchQuery] = useState('');
+
+  // 3. Category Accordion collapse state (default: all expanded)
+  const [collapsedCategories, setCollapsedCategories] = useState<Record<string, boolean>>({});
+
+  // 4. Quick Sensor Tests Drawer / Modal state
+  const [showSensorDrawer, setShowSensorDrawer] = useState(false);
+
+  // 5. Interactive Touch Grid Modal
+  const [showTouchModal, setShowTouchModal] = useState(false);
+  const [touchGrid, setTouchGrid] = useState<boolean[]>(new Array(48).fill(false)); // 6x8 grid
+
+  // 6. Interactive Dead Pixel Modal
+  const [showPixelModal, setShowPixelModal] = useState(false);
+  const [pixelColorIndex, setPixelColorIndex] = useState(0);
+  const pixelColors = ['#ff0000', '#00ff00', '#0000ff', '#ffffff', '#000000'];
+
+  // 7. Interactive Audio tone state
+  const [isPlayingAudio, setIsPlayingAudio] = useState(false);
+  const audioCtxRef = useRef<AudioContext | null>(null);
+
+  // 8. Copy report state
+  const [copiedReport, setCopiedReport] = useState(false);
+
+  // 9. Inline note editing toggle
+  const [editingNoteId, setEditingNoteId] = useState<string | null>(null);
+
+  // Device Stats for live sensor drawer
   const [deviceStats, setDeviceStats] = useState<DeviceStats>({
-    screenRes: `${window.screen.width} × ${window.screen.height}`,
-    dpr: window.devicePixelRatio || 1,
-    cores: navigator.hardwareConcurrency || 8,
-    memoryGb: (navigator as any).deviceMemory || 6,
-    touchPoints: navigator.maxTouchPoints || 5,
-    online: navigator.onLine,
-    userAgent: navigator.userAgent,
+    screenRes: typeof window !== 'undefined' ? `${window.screen.width} × ${window.screen.height}` : '1080 × 2400',
+    dpr: typeof window !== 'undefined' ? window.devicePixelRatio || 1 : 1,
+    cores: typeof navigator !== 'undefined' ? navigator.hardwareConcurrency || 8 : 8,
+    memoryGb: typeof navigator !== 'undefined' ? (navigator as any).deviceMemory || 6 : 6,
+    touchPoints: typeof navigator !== 'undefined' ? navigator.maxTouchPoints || 5 : 5,
+    online: typeof navigator !== 'undefined' ? navigator.onLine : true,
+    userAgent: typeof navigator !== 'undefined' ? navigator.userAgent : '',
   });
 
-  // Battery detection
   useEffect(() => {
-    if ('getBattery' in navigator) {
+    if (typeof navigator !== 'undefined' && 'getBattery' in navigator) {
       (navigator as any).getBattery().then((battery: any) => {
         setDeviceStats((prev) => ({
           ...prev,
@@ -78,54 +129,149 @@ export const PhoneHealthCheckupView: React.FC<PhoneHealthCheckupViewProps> = ({ 
     }
   }, []);
 
-  // Hardware Test Checklist State
-  const [tests, setTests] = useState<HardwareTestTile[]>([
-    { id: 'touch', nameEn: 'Touch Screen Multi-Touch Grid', nameMl: 'ടച്ച് സ്ക്രീൻ ഗ്രിഡ് ടെസ്റ്റ്', iconName: 'Fingerprint', status: 'pending', scoreImpact: 20 },
-    { id: 'screen', nameEn: 'Display & Dead Pixel Cycle', nameMl: 'ഡിസ്പ്ലേ കളർ & ഡെഡ് പിക്സൽ', iconName: 'Tv', status: 'pending', scoreImpact: 20 },
-    { id: 'audio', nameEn: 'Loudspeaker & Audio Beep Tone', nameMl: 'സ്പീക്കർ സൗണ്ട് ടോൺ ടെസ്റ്റ്', iconName: 'Volume2', status: 'pending', scoreImpact: 15 },
-    { id: 'vibe', nameEn: 'Haptic Vibration Motor', nameMl: 'വൈബ്രേഷൻ മോട്ടോർ ടെസ്റ്റ്', iconName: 'Vibrate', status: 'pending', scoreImpact: 10 },
-    { id: 'battery', nameEn: 'Battery & Charging Logic', nameMl: 'ബാറ്ററി & ചാർജ്ജിംഗ് സർക്യൂട്ട്', iconName: 'BatteryCharging', status: 'pending', scoreImpact: 15 },
-    { id: 'camera', nameEn: 'Front & Rear Camera Focus', nameMl: 'ക്യാമറ ലെൻസ് & ഫോക്കസ്', iconName: 'Camera', status: 'pending', scoreImpact: 10 },
-    { id: 'wifi', nameEn: 'Wi-Fi & Bluetooth Antenna', nameMl: 'വൈഫൈ / ബ്ലൂടൂത്ത് കണക്റ്റിവിറ്റി', iconName: 'Wifi', status: 'pending', scoreImpact: 10 },
-  ]);
+  // Category Icons Map
+  const categoryIconMap: Record<CheckupCategory, React.ReactNode> = {
+    'Battery & Power': <BatteryCharging className="w-4 h-4 text-emerald-400" />,
+    'Charging & USB': <Zap className="w-4 h-4 text-cyan-400" />,
+    'Display & Touch': <Tv className="w-4 h-4 text-purple-400" />,
+    'Audio & Mic': <Volume2 className="w-4 h-4 text-amber-400" />,
+    'Camera & Sensors': <Camera className="w-4 h-4 text-rose-400" />,
+    'Network & SIM': <Wifi className="w-4 h-4 text-blue-400" />,
+    'Storage & Performance': <Cpu className="w-4 h-4 text-indigo-400" />,
+    'Board-Level & RF (Advanced)': <Layers className="w-4 h-4 text-orange-400" />,
+    'Pre-Delivery QA': <ShieldCheck className="w-4 h-4 text-emerald-400" />,
+  };
 
-  // Modals for interactive testing
-  const [showTouchModal, setShowTouchModal] = useState(false);
-  const [touchGrid, setTouchGrid] = useState<boolean[]>(new Array(48).fill(false)); // 6x8 grid
+  // Filter items based on active level filter and optional search query
+  const filteredItems = useMemo(() => {
+    return items.filter((item) => {
+      const matchesLevel = levelFilter === 'All' || item.level === levelFilter;
+      const q = searchQuery.toLowerCase().trim();
+      if (!q) return matchesLevel;
 
-  const [showPixelModal, setShowPixelModal] = useState(false);
-  const [pixelColorIndex, setPixelColorIndex] = useState(0);
-  const pixelColors = ['#ff0000', '#00ff00', '#0000ff', '#ffffff', '#000000'];
+      const matchesSearch =
+        item.title.toLowerCase().includes(q) ||
+        item.method.toLowerCase().includes(q) ||
+        item.passCriteria.toLowerCase().includes(q) ||
+        item.category.toLowerCase().includes(q) ||
+        (item.note && item.note.toLowerCase().includes(q));
 
-  const [isPlayingAudio, setIsPlayingAudio] = useState(false);
-  const audioCtxRef = useRef<AudioContext | null>(null);
+      return matchesLevel && matchesSearch;
+    });
+  }, [items, levelFilter, searchQuery]);
 
-  const [copiedReport, setCopiedReport] = useState(false);
+  // Group filtered items by category
+  const groupedByCategory = useMemo(() => {
+    const map = new Map<CheckupCategory, HealthCheckItem[]>();
+    CHECKUP_CATEGORIES.forEach((cat) => map.set(cat, []));
 
-  // Update test status
-  const updateTestStatus = (id: string, status: HardwareTestTile['status']) => {
-    setTests((prev) =>
-      prev.map((t) => (t.id === id ? { ...t, status } : t))
+    filteredItems.forEach((item) => {
+      const list = map.get(item.category) || [];
+      list.push(item);
+      map.set(item.category, list);
+    });
+
+    return map;
+  }, [filteredItems]);
+
+  // Dynamic Live Health Score calculation (scoped to active level filter)
+  const scoreStats = useMemo(() => {
+    const scopeItems = levelFilter === 'All' ? items : items.filter((it) => it.level === levelFilter);
+    const total = scopeItems.length;
+    const passed = scopeItems.filter((it) => it.status === 'pass').length;
+    const failed = scopeItems.filter((it) => it.status === 'fail').length;
+    const pending = scopeItems.filter((it) => it.status === 'pending').length;
+    const tested = passed + failed;
+
+    // Health Score %: tested === 0 ? 100 : Math.round((passed / tested) * 100)
+    const score = tested === 0 ? 100 : Math.round((passed / tested) * 100);
+
+    return { total, passed, failed, pending, tested, score };
+  }, [items, levelFilter]);
+
+  const getHealthGrade = (score: number, tested: number) => {
+    if (tested === 0) {
+      return {
+        labelEn: 'Pending Inspection',
+        labelMl: 'പരിശോധന ബാക്കി',
+        color: 'text-slate-400',
+        badgeBg: 'bg-slate-900 border-slate-700',
+      };
+    }
+    if (score >= 90) {
+      return {
+        labelEn: 'Grade A - Certified Safe',
+        labelMl: 'ഗ്രേഡ് A - പൂർണ്ണ സുരക്ഷിതം',
+        color: 'text-emerald-400',
+        badgeBg: 'bg-emerald-950/80 border-emerald-700 text-emerald-300',
+      };
+    }
+    if (score >= 75) {
+      return {
+        labelEn: 'Grade B - Good Condition',
+        labelMl: 'ഗ്രേഡ് B - നല്ല അവസ്ഥ',
+        color: 'text-cyan-400',
+        badgeBg: 'bg-cyan-950/80 border-cyan-700 text-cyan-300',
+      };
+    }
+    if (score >= 50) {
+      return {
+        labelEn: 'Grade C - Needs Service',
+        labelMl: 'ഗ്രേഡ് C - ശ്രദ്ധിക്കുക / സർവീസ് വേണം',
+        color: 'text-amber-400',
+        badgeBg: 'bg-amber-950/80 border-amber-700 text-amber-300',
+      };
+    }
+    return {
+      labelEn: 'Grade F - Critical Faults',
+      labelMl: 'ഗ്രേഡ് F - ഗുരുതര തകരാറുകൾ',
+      color: 'text-rose-400',
+      badgeBg: 'bg-rose-950/80 border-rose-700 text-rose-300',
+    };
+  };
+
+  const grade = getHealthGrade(scoreStats.score, scoreStats.tested);
+
+  // Update single item status
+  const updateItemStatus = (id: string, status: CheckStatus) => {
+    setItems((prev) =>
+      prev.map((it) => (it.id === id ? { ...it, status } : it))
     );
   };
 
-  // Calculate Health Score
-  const totalScore = tests.reduce((sum, item) => {
-    if (item.status === 'passed') return sum + item.scoreImpact;
-    if (item.status === 'skipped') return sum + Math.round(item.scoreImpact * 0.7);
-    return sum;
-  }, 0);
-
-  const getHealthGrade = (score: number) => {
-    if (score >= 90) return { labelEn: 'Excellent (Grade A)', labelMl: 'മികച്ചത് (ഗ്രേഡ് A)', color: 'text-emerald-400', border: 'border-emerald-500' };
-    if (score >= 70) return { labelEn: 'Good (Minor Issues)', labelMl: 'നല്ലത് (ചെറിയ തകരാറുകൾ)', color: 'text-cyan-400', border: 'border-cyan-500' };
-    if (score >= 50) return { labelEn: 'Fair (Service Recommended)', labelMl: 'ശ്രദ്ധിക്കുക (സർവീസ് ആവശ്യമാണ്)', color: 'text-amber-400', border: 'border-amber-500' };
-    return { labelEn: 'Critical / Needs Repair', labelMl: 'തകരാറുണ്ട് / റിപ്പയർ വേണം', color: 'text-rose-400', border: 'border-rose-500' };
+  // Update single item note
+  const updateItemNote = (id: string, note: string) => {
+    setItems((prev) =>
+      prev.map((it) => (it.id === id ? { ...it, note } : it))
+    );
   };
 
-  const grade = getHealthGrade(totalScore);
+  // Toggle category collapse
+  const toggleCategory = (cat: string) => {
+    setCollapsedCategories((prev) => ({
+      ...prev,
+      [cat]: !prev[cat],
+    }));
+  };
 
-  // 1. Play Tone via Web Audio
+  // Expand / Collapse all
+  const toggleAllCategories = () => {
+    const allCollapsed = CHECKUP_CATEGORIES.every((cat) => collapsedCategories[cat]);
+    const nextState: Record<string, boolean> = {};
+    CHECKUP_CATEGORIES.forEach((cat) => {
+      nextState[cat] = !allCollapsed;
+    });
+    setCollapsedCategories(nextState);
+  };
+
+  // Reset all checks
+  const handleResetAll = () => {
+    if (window.confirm(isMl ? 'എല്ലാ ചെക്കപ്പുകളും റീസെറ്റ് ചെയ്യണോ?' : 'Reset all 36 health checks to pending?')) {
+      setItems(INITIAL_HEALTH_CHECKUP.map((it) => ({ ...it, status: 'pending', note: '' })));
+    }
+  };
+
+  // Interactive Web Audio Beep
   const handleTestAudio = () => {
     try {
       if (isPlayingAudio) {
@@ -145,8 +291,8 @@ export const PhoneHealthCheckupView: React.FC<PhoneHealthCheckupViewProps> = ({ 
       const gain = ctx.createGain();
 
       osc.type = 'sine';
-      osc.frequency.setValueAtTime(440, ctx.currentTime); // Concert A (440Hz)
-      osc.frequency.exponentialRampToValueAtTime(1000, ctx.currentTime + 1); // sweep to 1kHz
+      osc.frequency.setValueAtTime(440, ctx.currentTime);
+      osc.frequency.exponentialRampToValueAtTime(1000, ctx.currentTime + 1);
 
       gain.gain.setValueAtTime(0.3, ctx.currentTime);
       gain.gain.exponentialRampToValueAtTime(0.01, ctx.currentTime + 2.5);
@@ -157,9 +303,7 @@ export const PhoneHealthCheckupView: React.FC<PhoneHealthCheckupViewProps> = ({ 
       osc.start();
       setIsPlayingAudio(true);
 
-      osc.onended = () => {
-        setIsPlayingAudio(false);
-      };
+      osc.onended = () => setIsPlayingAudio(false);
 
       setTimeout(() => {
         if (ctx.state !== 'closed') {
@@ -172,79 +316,72 @@ export const PhoneHealthCheckupView: React.FC<PhoneHealthCheckupViewProps> = ({ 
     }
   };
 
-  // 2. Vibration test
+  // Interactive Vibration
   const handleTestVibrate = () => {
-    if ('vibrate' in navigator) {
+    if (typeof navigator !== 'undefined' && 'vibrate' in navigator) {
       navigator.vibrate([200, 100, 200, 100, 400]);
-      updateTestStatus('vibe', 'passed');
-    } else {
-      updateTestStatus('vibe', 'skipped');
     }
   };
 
-  // 3. Touch grid block touch
+  // Interactive Touch Block
   const handleTouchBlock = (index: number) => {
     if (!touchGrid[index]) {
       const next = [...touchGrid];
       next[index] = true;
       setTouchGrid(next);
 
-      // If all passed
       if (next.every(Boolean)) {
-        updateTestStatus('touch', 'passed');
         setTimeout(() => setShowTouchModal(false), 500);
       }
     }
   };
 
-  // 4. Copy WhatsApp Health Report
+  // Generate and Copy Comprehensive WhatsApp Inspection Report
   const handleCopyReport = () => {
-    const passedCount = tests.filter((t) => t.status === 'passed').length;
-    const failedCount = tests.filter((t) => t.status === 'failed').length;
+    const passedItems = items.filter((t) => t.status === 'pass');
+    const failedItems = items.filter((t) => t.status === 'fail');
 
     const text = isMl
-      ? `📋 *FixBench ഫോൺ ഹെൽത്ത് ചെക്കപ്പ് റിപ്പോർട്ട്*\n` +
-        `━━━━━━━━━━━━━━━━━━━━━━\n` +
-        `📱 സ്ക്രീൻ റെസല്യൂഷൻ: ${deviceStats.screenRes} (DPR ${deviceStats.dpr})\n` +
-        `⚡ സിപിയു / റാം: ${deviceStats.cores} Cores | ${deviceStats.memoryGb || 'N/A'} GB RAM\n` +
-        `🔋 ബാറ്ററി ലെവൽ: ${deviceStats.batteryLevel ? `${deviceStats.batteryLevel}%` : 'N/A'}${deviceStats.isCharging ? ' (ചാർജ്ജിംഗ് ആക്ടീവ്)' : ''}\n` +
-        `👆 ടച്ച് പോയിന്റുകൾ: ${deviceStats.touchPoints} Points Detected\n` +
-        `━━━━━━━━━━━━━━━━━━━━━━\n` +
-        `🎯 *ഹെൽത്ത് സ്കോർ:* ${totalScore} / 100 (${grade.labelMl})\n` +
-        `✅ പാസ്സായ ടെസ്റ്റുകൾ: ${passedCount}\n` +
-        `❌ തകരാറുള്ളവ: ${failedCount}\n` +
-        `━━━━━━━━━━━━━━━━━━━━━━\n` +
-        `🛠️ *ടെസ്റ്റ് വിവരങ്ങൾ:*\n` +
-        tests
-          .map(
-            (t) =>
-              `${t.status === 'passed' ? '✅' : t.status === 'failed' ? '❌' : '⚠️'} ${t.nameMl}: ${
-                t.status === 'passed' ? 'ശരിയായി പ്രവർത്തിക്കുന്നു' : t.status === 'failed' ? 'തകരാറുണ്ട്' : 'പരിശോധിച്ചിട്ടില്ല'
-              }`
-          )
-          .join('\n') +
-        `\n\n_പരിശോധിച്ചത്: FixBench Mobile Care_`
-      : `📋 *FixBench Mobile Diagnostic Health Report*\n` +
-        `━━━━━━━━━━━━━━━━━━━━━━\n` +
-        `📱 Screen Resolution: ${deviceStats.screenRes} (DPR ${deviceStats.dpr})\n` +
-        `⚡ Processor / Memory: ${deviceStats.cores} Cores | ${deviceStats.memoryGb || 'N/A'} GB Memory\n` +
-        `🔋 Battery Level: ${deviceStats.batteryLevel ? `${deviceStats.batteryLevel}%` : 'N/A'}${deviceStats.isCharging ? ' (Charging Active)' : ''}\n` +
-        `👆 Multi-Touch: ${deviceStats.touchPoints} Points Detected\n` +
-        `━━━━━━━━━━━━━━━━━━━━━━\n` +
-        `🎯 *Overall Health Score:* ${totalScore} / 100 (${grade.labelEn})\n` +
-        `✅ Passed Checks: ${passedCount}\n` +
-        `❌ Issues Found: ${failedCount}\n` +
-        `━━━━━━━━━━━━━━━━━━━━━━\n` +
-        `🛠️ *Component Diagnostic:*\n` +
-        tests
-          .map(
-            (t) =>
-              `${t.status === 'passed' ? '✅' : t.status === 'failed' ? '❌' : '⚠️'} ${t.nameEn}: ${
-                t.status === 'passed' ? 'PASSED (Healthy)' : t.status === 'failed' ? 'FAILED' : 'Pending'
-              }`
-          )
-          .join('\n') +
-        `\n\n_Certified by FixBench Diagnostic Suite_`;
+      ? `📋 *മൊബൈൽ ഫോൺ ഹെൽത്ത് & QA പരിശോധനാ റിപ്പോർട്ട്*\n` +
+        `━━━━━━━━━━━━━━━━━━━━━━━━━━━\n` +
+        `🎯 *ലൈവ് ഹെൽത്ത് സ്കോർ:* ${scoreStats.score}% (${grade.labelMl})\n` +
+        `🔍 *പരിശോധനാ ലെവൽ:* ${levelFilter}\n` +
+        `✅ പാസ്സായവ: ${scoreStats.passed} / ${scoreStats.total}\n` +
+        `❌ തകരാറുകൾ: ${scoreStats.failed}\n` +
+        `⏳ ബാക്കിയുള്ളവ: ${scoreStats.pending}\n` +
+        `━━━━━━━━━━━━━━━━━━━━━━━━━━━\n` +
+        (failedItems.length > 0
+          ? `⚠️ *കണ്ടെത്തിയ തകരാറുകൾ:*\n` +
+            failedItems
+              .map(
+                (f) =>
+                  `• [${f.category}] ${f.title}: ${f.note ? `(കുറിപ്പ്: ${f.note})` : 'പരിശോധന പരാജയപ്പെട്ടു'}`
+              )
+              .join('\n') +
+            `\n━━━━━━━━━━━━━━━━━━━━━━━━━━━\n`
+          : `✨ *ഗുരുതര തകരാറുകളൊന്നും കണ്ടെത്തിയിട്ടില്ല*\n━━━━━━━━━━━━━━━━━━━━━━━━━━━\n`) +
+        `📱 സ്ക്രീൻ: ${deviceStats.screenRes} | ബാറ്ററി: ${deviceStats.batteryLevel ? `${deviceStats.batteryLevel}%` : 'N/A'}\n` +
+        `_മാസ്റ്റർ സ്കീമാറ്റിക്സ് ടൂൾ വഴി പരിശോധിച്ചത്_`
+      : `📋 *Mobile Phone Quality Assurance & Diagnostic Report*\n` +
+        `━━━━━━━━━━━━━━━━━━━━━━━━━━━\n` +
+        `🎯 *Overall Health Score:* ${scoreStats.score}% (${grade.labelEn})\n` +
+        `🔍 *Inspection Level:* ${levelFilter} Mode\n` +
+        `✅ Passed Checks: ${scoreStats.passed} / ${scoreStats.total}\n` +
+        `❌ Failed Checks: ${scoreStats.failed}\n` +
+        `⏳ Pending Checks: ${scoreStats.pending}\n` +
+        `━━━━━━━━━━━━━━━━━━━━━━━━━━━\n` +
+        (failedItems.length > 0
+          ? `⚠️ *Issues Requiring Attention:*\n` +
+            failedItems
+              .map(
+                (f) =>
+                  `• [${f.category}] ${f.title}: ${f.note ? `Note: "${f.note}"` : 'Failed criteria'}`
+              )
+              .join('\n') +
+            `\n━━━━━━━━━━━━━━━━━━━━━━━━━━━\n`
+          : `✨ *All Tested Hardware Lines Passed Specification*\n━━━━━━━━━━━━━━━━━━━━━━━━━━━\n`) +
+        `📱 Display: ${deviceStats.screenRes} | Battery: ${deviceStats.batteryLevel ? `${deviceStats.batteryLevel}%` : 'N/A'}\n` +
+        `_Certified via Master Schematics Tool QA Engine_`;
 
     navigator.clipboard.writeText(text);
     setCopiedReport(true);
@@ -253,9 +390,10 @@ export const PhoneHealthCheckupView: React.FC<PhoneHealthCheckupViewProps> = ({ 
 
   return (
     <div className="space-y-6">
-      {/* Top Header Banner */}
-      <div className="bg-slate-900 border border-slate-800 rounded-xl p-5 shadow-lg">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+      {/* Top Banner: Score, Level Toggle & Controls */}
+      <div className="bg-slate-900 border border-slate-800 rounded-xl p-5 shadow-lg space-y-4">
+        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+          {/* Header Title */}
           <div className="flex items-center gap-3">
             <div className="p-2.5 rounded-xl bg-emerald-950/80 border border-emerald-800/80 text-emerald-400">
               <Activity className="w-5 h-5" />
@@ -263,22 +401,30 @@ export const PhoneHealthCheckupView: React.FC<PhoneHealthCheckupViewProps> = ({ 
             <div>
               <div className="flex items-center gap-2">
                 <h2 className="text-lg sm:text-xl font-bold text-white tracking-tight">
-                  {isMl ? 'ഫോൺ ഹെൽത്ത് ചെക്കപ്പ് & ഡയഗ്നോസ്റ്റിക്സ്' : 'Phone Health Checkup Dashboard'}
+                  {isMl ? 'ഫോൺ ഹെൽത്ത് ചെക്കപ്പ് & പ്രീ-ഡെലിവറി QA' : 'Phone Health Checkup & QA Suite'}
                 </h2>
-                <span className="text-[10px] font-mono px-2 py-0.5 rounded bg-emerald-950 border border-emerald-800 text-emerald-300 font-bold uppercase">
-                  FREE TOOL
+                <span className="text-[10px] font-mono px-2 py-0.5 rounded bg-emerald-950 border border-emerald-800 text-emerald-300 font-bold uppercase tracking-wider">
+                  36-POINT AUDIT
                 </span>
               </div>
               <p className="text-xs text-slate-400 mt-0.5">
                 {isMl
-                  ? 'കസ്റ്റമർ ഫോൺ കൗണ്ടറിൽ വെച്ച് 1-ടാപ്പിൽ സ്ക്രീൻ, ടച്ച്, സൗണ്ട്, വൈബ്രേഷൻ എന്നിവ ചെക്ക് ചെയ്യുക'
-                  : 'Customer counter diagnostic checkup: Instant touch grid, dead pixel cycle, audio tone & WhatsApp health report'}
+                  ? 'സ്റ്റാൻഡേർഡ് പ്രീ-ഡെലിവറി ചെക്കും അഡ്വാൻസ്ഡ് ബോർഡ്-ലെവൽ ഡയഗ്നോസ്റ്റിക്സും'
+                  : 'Dual-tier verification: Rapid pre-delivery QA (Standard) and micro-soldering board inspection (Advanced)'}
               </p>
             </div>
           </div>
 
-          {/* 1-Tap WhatsApp Report Button */}
-          <div className="flex items-center gap-2 self-start sm:self-auto">
+          {/* Action Buttons: WhatsApp Report & Quick Sensor Tests */}
+          <div className="flex flex-wrap items-center gap-2 self-start lg:self-auto">
+            <button
+              onClick={() => setShowSensorDrawer(true)}
+              className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-slate-950 border border-slate-700 hover:border-cyan-500/60 text-cyan-300 hover:bg-slate-900 transition shadow-sm"
+            >
+              <Smartphone className="w-3.5 h-3.5 text-cyan-400" />
+              <span>{isMl ? 'ലൈവ് സെൻസർ ടെസ്റ്റുകൾ' : 'Quick Sensor Tests'}</span>
+            </button>
+
             <button
               onClick={handleCopyReport}
               className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold shadow transition ${
@@ -288,312 +434,488 @@ export const PhoneHealthCheckupView: React.FC<PhoneHealthCheckupViewProps> = ({ 
               }`}
             >
               {copiedReport ? <Check className="w-3.5 h-3.5" /> : <Share2 className="w-3.5 h-3.5" />}
-              <span>{copiedReport ? (isMl ? 'റിപ്പോർട്ട് കോപ്പി ചെയ്തു!' : 'Report Copied!') : (isMl ? 'WhatsApp റിപ്പോർട്ട് കോപ്പി' : 'Copy WhatsApp Report')}</span>
+              <span>
+                {copiedReport
+                  ? (isMl ? 'റിപ്പോർട്ട് കോപ്പി ചെയ്തു!' : 'Report Copied!')
+                  : (isMl ? 'WhatsApp റിപ്പോർട്ട്' : 'Copy QA Report')}
+              </span>
             </button>
           </div>
         </div>
-      </div>
 
-      {/* Main Grid: Device Info & Score Gauge */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-        {/* Left: Device Specs Card (4 cols) */}
-        <div className="lg:col-span-4 space-y-4">
-          <div className="bg-slate-900 border border-slate-800 rounded-xl p-5 shadow-lg space-y-4">
-            <div className="flex items-center justify-between border-b border-slate-800 pb-3">
-              <h3 className="text-sm font-bold text-white flex items-center gap-2">
-                <Smartphone className="w-4 h-4 text-cyan-400" />
-                <span>{isMl ? 'ഡിറ്റക്റ്റ് ചെയ്ത സ്പെസിഫിക്കേഷൻ' : 'Device Hardware Specs'}</span>
-              </h3>
-              <span className="text-[10px] font-mono px-2 py-0.5 rounded bg-slate-950 border border-slate-800 text-slate-400">
-                LIVE BROWSER
+        {/* Dashboard Bar: Live Health Score + Level Filters + Global Controls */}
+        <div className="grid grid-cols-1 md:grid-cols-12 gap-3 pt-3 border-t border-slate-800/80 items-center">
+          {/* Health Score Gauge (5 cols) */}
+          <div className="md:col-span-5 p-3 rounded-xl bg-slate-950 border border-slate-800 flex items-center justify-between gap-3">
+            <div className="space-y-0.5">
+              <span className="text-[10px] font-mono text-slate-400 uppercase tracking-wider block font-bold">
+                {isMl ? 'ലൈവ് ഹെൽത്ത് സ്കോർ' : 'Live Health Score'}
+                <span className="text-slate-500 font-sans ml-1">({levelFilter} scope)</span>
               </span>
-            </div>
-
-            <div className="space-y-2.5 text-xs">
-              <div className="flex items-center justify-between p-2 rounded-lg bg-slate-950 border border-slate-850">
-                <span className="text-slate-400 flex items-center gap-1.5">
-                  <Tv className="w-3.5 h-3.5 text-cyan-400" /> Resolution:
+              <div className="flex items-baseline gap-2">
+                <span className={`text-2xl font-black font-mono tracking-tight ${grade.color}`}>
+                  {scoreStats.score}%
                 </span>
-                <span className="font-mono font-bold text-white">{deviceStats.screenRes}</span>
-              </div>
-
-              <div className="flex items-center justify-between p-2 rounded-lg bg-slate-950 border border-slate-850">
-                <span className="text-slate-400 flex items-center gap-1.5">
-                  <Fingerprint className="w-3.5 h-3.5 text-purple-400" /> Multi-Touch:
-                </span>
-                <span className="font-mono font-bold text-white">{deviceStats.touchPoints} Points</span>
-              </div>
-
-              <div className="flex items-center justify-between p-2 rounded-lg bg-slate-950 border border-slate-850">
-                <span className="text-slate-400 flex items-center gap-1.5">
-                  <Cpu className="w-3.5 h-3.5 text-amber-400" /> CPU & Memory:
-                </span>
-                <span className="font-mono font-bold text-white">
-                  {deviceStats.cores} Cores | {deviceStats.memoryGb || 'N/A'} GB
+                <span className="text-xs text-slate-400 font-mono">
+                  ({scoreStats.passed}/{scoreStats.total} pass)
                 </span>
               </div>
-
-              <div className="flex items-center justify-between p-2 rounded-lg bg-slate-950 border border-slate-850">
-                <span className="text-slate-400 flex items-center gap-1.5">
-                  {deviceStats.isCharging ? (
-                    <BatteryCharging className="w-3.5 h-3.5 text-emerald-400" />
-                  ) : (
-                    <Battery className="w-3.5 h-3.5 text-slate-400" />
-                  )}
-                  Battery Status:
-                </span>
-                <span className="font-mono font-bold text-emerald-400">
-                  {deviceStats.batteryLevel ? `${deviceStats.batteryLevel}%` : 'N/A'}
-                  {deviceStats.isCharging ? ' (Charging)' : ''}
-                </span>
-              </div>
-            </div>
-
-            {/* Overall Score Dial */}
-            <div className={`p-4 rounded-xl bg-slate-950 border-2 ${grade.border} text-center space-y-1`}>
-              <span className="text-[10px] font-mono uppercase text-slate-400 block font-bold">
-                {isMl ? 'മൊത്തത്തിലുള്ള ഫോൺ സ്കോർ' : 'Overall Health Score'}
-              </span>
-              <div className={`text-4xl font-black font-mono tracking-tight ${grade.color}`}>
-                {totalScore} <span className="text-base text-slate-500 font-normal">/ 100</span>
-              </div>
-              <span className={`text-xs font-bold block ${grade.color}`}>
+              <span className="text-[11px] font-bold block truncate text-slate-300">
                 {isMl ? grade.labelMl : grade.labelEn}
               </span>
             </div>
+
+            {/* Quick mini stats */}
+            <div className="flex flex-col items-end text-[11px] font-mono space-y-0.5">
+              <span className="text-emerald-400 font-semibold">{scoreStats.passed} Pass</span>
+              <span className="text-rose-400 font-semibold">{scoreStats.failed} Fail</span>
+              <span className="text-slate-400">{scoreStats.pending} Pending</span>
+            </div>
+          </div>
+
+          {/* Level Filter Tabs (4 cols) */}
+          <div className="md:col-span-4 flex items-center justify-center p-1 rounded-xl bg-slate-950 border border-slate-800">
+            {(['All', 'Standard', 'Advanced'] as const).map((lvl) => {
+              const isSelected = levelFilter === lvl;
+              const count =
+                lvl === 'All'
+                  ? items.length
+                  : items.filter((it) => it.level === lvl).length;
+
+              return (
+                <button
+                  key={lvl}
+                  onClick={() => setLevelFilter(lvl)}
+                  className={`flex-1 py-1.5 px-2 rounded-lg text-xs font-bold transition flex items-center justify-center gap-1.5 ${
+                    isSelected
+                      ? 'bg-cyan-600 text-white shadow-sm'
+                      : 'text-slate-400 hover:text-slate-200'
+                  }`}
+                >
+                  <span>{lvl}</span>
+                  <span
+                    className={`text-[10px] font-mono px-1.5 py-0.2 rounded-full ${
+                      isSelected
+                        ? 'bg-cyan-900/80 text-cyan-200'
+                        : 'bg-slate-900 text-slate-400'
+                    }`}
+                  >
+                    {count}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+
+          {/* Quick Actions: Expand/Collapse All + Reset All (3 cols) */}
+          <div className="md:col-span-3 flex items-center justify-end gap-2">
+            <button
+              onClick={toggleAllCategories}
+              className="px-2.5 py-1.5 rounded-lg bg-slate-950 border border-slate-800 hover:border-slate-700 text-slate-300 hover:text-white text-xs font-semibold transition"
+            >
+              {CHECKUP_CATEGORIES.every((cat) => collapsedCategories[cat])
+                ? (isMl ? 'എല്ലാം തുറക്കുക' : 'Expand All')
+                : (isMl ? 'എല്ലാം ചുരുക്കുക' : 'Collapse All')}
+            </button>
+
+            <button
+              onClick={handleResetAll}
+              className="flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-slate-950 border border-slate-800 hover:border-rose-800 text-slate-400 hover:text-rose-400 text-xs font-semibold transition"
+              title="Reset all checks"
+            >
+              <RotateCcw className="w-3 h-3" />
+              <span>Reset</span>
+            </button>
           </div>
         </div>
 
-        {/* Right: Interactive Hardware Testing Tiles (8 cols) */}
-        <div className="lg:col-span-8 space-y-4">
-          <div className="bg-slate-900 border border-slate-800 rounded-xl p-5 shadow-lg space-y-4">
-            <div className="flex items-center justify-between border-b border-slate-800 pb-3">
-              <div>
-                <h3 className="text-sm font-bold text-white">
-                  {isMl ? 'ഹാർഡ്‌വെയർ ടെസ്റ്റിംഗ് ടൈലുകൾ (1-ടാപ്പ്)' : 'Interactive Hardware Diagnostic Tiles'}
-                </h3>
-                <p className="text-[11px] text-slate-400">
-                  {isMl ? 'ഓരോ ഫീച്ചറും നേരിട്ട് ടെസ്റ്റ് ചെയ്ത് റിസൾട്ട് അടയാളപ്പെടുത്തുക' : 'Perform interactive live tests or toggle verification checklist'}
-                </p>
-              </div>
+        {/* Search Bar */}
+        <div className="relative">
+          <Search className="w-4 h-4 absolute left-3 top-2.5 text-slate-400" />
+          <input
+            type="text"
+            value={searchQuery}
+            onChange={(e) => setSearchQuery(e.target.value)}
+            placeholder={
+              isMl
+                ? 'പരിശോധനാ ഇനങ്ങൾ, മെത്തേഡുകൾ, പാസ് ക്രൈറ്റീരിയ തിരയുക...'
+                : 'Search checks, methods, rails (e.g. VBUS, BAT_ID, display, audio, 9008)...'
+            }
+            className="w-full pl-9 pr-8 py-2 rounded-lg bg-slate-950 border border-slate-800 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-cyan-500/60 transition"
+          />
+          {searchQuery && (
+            <button
+              onClick={() => setSearchQuery('')}
+              className="absolute right-2.5 top-2.5 text-slate-500 hover:text-slate-300"
+            >
+              <X className="w-3.5 h-3.5" />
+            </button>
+          )}
+        </div>
+      </div>
 
-              <button
-                onClick={() => setTests((prev) => prev.map((t) => ({ ...t, status: 'pending' })))}
-                className="flex items-center gap-1 text-[11px] text-slate-400 hover:text-white transition"
+      {/* Category-Grouped Collapsible Sections (9 Hardware Categories) */}
+      <div className="space-y-4">
+        {CHECKUP_CATEGORIES.map((category) => {
+          const categoryItems = groupedByCategory.get(category) || [];
+          if (categoryItems.length === 0) return null;
+
+          const isCollapsed = collapsedCategories[category];
+          const passedCount = categoryItems.filter((i) => i.status === 'pass').length;
+          const failedCount = categoryItems.filter((i) => i.status === 'fail').length;
+          const totalCount = categoryItems.length;
+
+          return (
+            <div
+              key={category}
+              className="bg-slate-900 border border-slate-800 rounded-xl overflow-hidden shadow-sm transition"
+            >
+              {/* Category Header Bar with Collapse Toggle */}
+              <div
+                onClick={() => toggleCategory(category)}
+                className="p-4 bg-slate-900/90 hover:bg-slate-850 cursor-pointer flex items-center justify-between gap-3 select-none transition"
               >
-                <RotateCcw className="w-3 h-3" />
-                <span>Reset</span>
-              </button>
-            </div>
-
-            {/* Test Tiles Grid */}
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              {/* Tile 1: Touch Screen Grid */}
-              <div className="p-3.5 rounded-xl bg-slate-950 border border-slate-800 space-y-3 flex flex-col justify-between">
-                <div className="space-y-1">
-                  <div className="flex items-center justify-between">
-                    <span className="text-xs font-bold text-white flex items-center gap-1.5">
-                      <Fingerprint className="w-4 h-4 text-purple-400" />
-                      <span>{isMl ? 'ടച്ച് സ്ക്രീൻ ഗ്രിഡ്' : 'Touch Digitizer Grid'}</span>
+                <div className="flex items-center gap-2.5">
+                  <span className="p-2 rounded-lg bg-slate-950 border border-slate-800">
+                    {categoryIconMap[category]}
+                  </span>
+                  <div>
+                    <h3 className="text-sm font-bold text-white tracking-wide">
+                      {category}
+                    </h3>
+                    <span className="text-[11px] text-slate-400 font-mono">
+                      {passedCount}/{totalCount} passed
+                      {failedCount > 0 && (
+                        <span className="text-rose-400 ml-1.5 font-bold">
+                          • {failedCount} failed
+                        </span>
+                      )}
                     </span>
-                    <span className="text-[10px] font-mono text-purple-300 font-bold">+20 pts</span>
                   </div>
-                  <p className="text-[11px] text-slate-400">
-                    {isMl ? 'സ്ക്രീനിലെ ഏതെങ്കിലും വരികളിൽ ടച്ച് വീഴാതെ പോകുന്നുണ്ടോ എന്ന് നോക്കുക' : 'Check for dead touch zones across digitizer rows'}
-                  </p>
                 </div>
 
-                <div className="flex items-center gap-2 pt-2 border-t border-slate-900">
-                  <button
-                    onClick={() => {
-                      setTouchGrid(new Array(48).fill(false));
-                      setShowTouchModal(true);
-                    }}
-                    className="flex-1 py-1.5 px-3 rounded-lg bg-purple-600 hover:bg-purple-500 text-white text-xs font-semibold shadow transition"
-                  >
-                    {isMl ? 'ഗ്രിഡ് ടെസ്റ്റ് തുടങ്ങുക' : 'Start Touch Test'}
-                  </button>
-                  <button
-                    onClick={() => updateTestStatus('touch', 'passed')}
-                    className={`p-1.5 rounded-lg border transition ${
-                      tests.find((t) => t.id === 'touch')?.status === 'passed'
-                        ? 'bg-emerald-950 border-emerald-600 text-emerald-400'
-                        : 'border-slate-800 text-slate-500 hover:text-white'
+                <div className="flex items-center gap-2">
+                  <span
+                    className={`text-[10px] font-mono font-bold px-2 py-0.5 rounded-full border ${
+                      failedCount > 0
+                        ? 'bg-rose-950/80 border-rose-800 text-rose-300'
+                        : passedCount === totalCount
+                        ? 'bg-emerald-950/80 border-emerald-800 text-emerald-300'
+                        : 'bg-slate-950 border-slate-800 text-slate-400'
                     }`}
-                    title="Mark Passed"
                   >
-                    <CheckCircle2 className="w-4 h-4" />
-                  </button>
+                    {passedCount === totalCount
+                      ? 'ALL PASSED'
+                      : failedCount > 0
+                      ? `${failedCount} ISSUE`
+                      : 'IN PROGRESS'}
+                  </span>
+                  {isCollapsed ? (
+                    <ChevronRight className="w-4 h-4 text-slate-400" />
+                  ) : (
+                    <ChevronDown className="w-4 h-4 text-slate-400" />
+                  )}
                 </div>
               </div>
 
-              {/* Tile 2: Dead Pixel Color Cycle */}
-              <div className="p-3.5 rounded-xl bg-slate-950 border border-slate-800 space-y-3 flex flex-col justify-between">
-                <div className="space-y-1">
-                  <div className="flex items-center justify-between">
-                    <span className="text-xs font-bold text-white flex items-center gap-1.5">
-                      <Tv className="w-4 h-4 text-cyan-400" />
-                      <span>{isMl ? 'ഡിസ്പ്ലേ കളർ & ഡെഡ് പിക്സൽ' : 'Dead Pixel Color Cycle'}</span>
-                    </span>
-                    <span className="text-[10px] font-mono text-cyan-300 font-bold">+20 pts</span>
-                  </div>
-                  <p className="text-[11px] text-slate-400">
-                    {isMl ? 'റെഡ്, ഗ്രീൻ, ബ്ലൂ, വൈറ്റ്, ബ്ലാക്ക് നിറങ്ങളിൽ സ്ക്രീൻ മാറ്റി ഡെഡ് പിക്സൽ കണ്ടെത്തുക' : 'Full-screen Red/Green/Blue/White/Black cycle'}
-                  </p>
-                </div>
-
-                <div className="flex items-center gap-2 pt-2 border-t border-slate-900">
-                  <button
-                    onClick={() => {
-                      setPixelColorIndex(0);
-                      setShowPixelModal(true);
-                    }}
-                    className="flex-1 py-1.5 px-3 rounded-lg bg-cyan-600 hover:bg-cyan-500 text-white text-xs font-semibold shadow transition"
-                  >
-                    {isMl ? 'കളർ ഫ്ലിപ്പ് തുടങ്ങുക' : 'Start Color Cycle'}
-                  </button>
-                  <button
-                    onClick={() => updateTestStatus('screen', 'passed')}
-                    className={`p-1.5 rounded-lg border transition ${
-                      tests.find((t) => t.id === 'screen')?.status === 'passed'
-                        ? 'bg-emerald-950 border-emerald-600 text-emerald-400'
-                        : 'border-slate-800 text-slate-500 hover:text-white'
-                    }`}
-                    title="Mark Passed"
-                  >
-                    <CheckCircle2 className="w-4 h-4" />
-                  </button>
-                </div>
-              </div>
-
-              {/* Tile 3: Loudspeaker Audio Beep Tone */}
-              <div className="p-3.5 rounded-xl bg-slate-950 border border-slate-800 space-y-3 flex flex-col justify-between">
-                <div className="space-y-1">
-                  <div className="flex items-center justify-between">
-                    <span className="text-xs font-bold text-white flex items-center gap-1.5">
-                      <Volume2 className="w-4 h-4 text-emerald-400" />
-                      <span>{isMl ? 'സ്പീക്കർ സൗണ്ട് ടോൺ' : 'Speaker Beep Tone'}</span>
-                    </span>
-                    <span className="text-[10px] font-mono text-emerald-300 font-bold">+15 pts</span>
-                  </div>
-                  <p className="text-[11px] text-slate-400">
-                    {isMl ? '440Hz / 1kHz ടോൺ ജനറേറ്റ് ചെയ്ത് സ്പീക്കർ കേൾവി പരിശോധിക്കുക' : 'Generate 440Hz/1kHz tone through Web Audio API'}
-                  </p>
-                </div>
-
-                <div className="flex items-center gap-2 pt-2 border-t border-slate-900">
-                  <button
-                    onClick={handleTestAudio}
-                    className={`flex-1 py-1.5 px-3 rounded-lg text-white text-xs font-semibold shadow transition ${
-                      isPlayingAudio ? 'bg-rose-600 animate-pulse' : 'bg-emerald-600 hover:bg-emerald-500'
-                    }`}
-                  >
-                    {isPlayingAudio ? (isMl ? 'ടോൺ നിൽക്കുന്നു...' : 'Playing Tone...') : (isMl ? 'ടോൺ പ്ലേ ചെയ്യുക' : 'Play Beep Tone')}
-                  </button>
-                  <button
-                    onClick={() => updateTestStatus('audio', 'passed')}
-                    className={`p-1.5 rounded-lg border transition ${
-                      tests.find((t) => t.id === 'audio')?.status === 'passed'
-                        ? 'bg-emerald-950 border-emerald-600 text-emerald-400'
-                        : 'border-slate-800 text-slate-500 hover:text-white'
-                    }`}
-                    title="Mark Passed"
-                  >
-                    <CheckCircle2 className="w-4 h-4" />
-                  </button>
-                </div>
-              </div>
-
-              {/* Tile 4: Haptic Vibration */}
-              <div className="p-3.5 rounded-xl bg-slate-950 border border-slate-800 space-y-3 flex flex-col justify-between">
-                <div className="space-y-1">
-                  <div className="flex items-center justify-between">
-                    <span className="text-xs font-bold text-white flex items-center gap-1.5">
-                      <Vibrate className="w-4 h-4 text-amber-400" />
-                      <span>{isMl ? 'വൈബ്രേഷൻ മോട്ടോർ' : 'Haptic Vibration'}</span>
-                    </span>
-                    <span className="text-[10px] font-mono text-amber-300 font-bold">+10 pts</span>
-                  </div>
-                  <p className="text-[11px] text-slate-400">
-                    {isMl ? 'ഫോൺ വൈബ്രേഷൻ മോട്ടോറിന്റെ സ്ട്രെങ്ത് ടെസ്റ്റ് ചെയ്യുക' : 'Pulse vibration motor via navigator.vibrate()'}
-                  </p>
-                </div>
-
-                <div className="flex items-center gap-2 pt-2 border-t border-slate-900">
-                  <button
-                    onClick={handleTestVibrate}
-                    className="flex-1 py-1.5 px-3 rounded-lg bg-amber-600 hover:bg-amber-500 text-white text-xs font-semibold shadow transition"
-                  >
-                    {isMl ? 'വൈബ്രേറ്റ് ചെയ്യുക' : 'Test Vibration'}
-                  </button>
-                  <button
-                    onClick={() => updateTestStatus('vibe', 'passed')}
-                    className={`p-1.5 rounded-lg border transition ${
-                      tests.find((t) => t.id === 'vibe')?.status === 'passed'
-                        ? 'bg-emerald-950 border-emerald-600 text-emerald-400'
-                        : 'border-slate-800 text-slate-500 hover:text-white'
-                    }`}
-                    title="Mark Passed"
-                  >
-                    <CheckCircle2 className="w-4 h-4" />
-                  </button>
-                </div>
-              </div>
-            </div>
-
-            {/* Quick Verification Checklist Toggles */}
-            <div className="pt-3 border-t border-slate-800 space-y-2">
-              <span className="text-xs font-bold text-slate-300 block">
-                {isMl ? 'മറ്റു ഘടകങ്ങളുടെ ചെക്ക്ലിസ്റ്റ്:' : 'Additional Hardware Checklist Toggles:'}
-              </span>
-
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
-                {tests
-                  .filter((t) => ['battery', 'camera', 'wifi'].includes(t.id))
-                  .map((t) => {
-                    const isPassed = t.status === 'passed';
-                    const isFailed = t.status === 'failed';
+              {/* Category Items List */}
+              {!isCollapsed && (
+                <div className="divide-y divide-slate-800/80 border-t border-slate-800">
+                  {categoryItems.map((item) => {
+                    const isPassed = item.status === 'pass';
+                    const isFailed = item.status === 'fail';
+                    const isPending = item.status === 'pending';
 
                     return (
                       <div
-                        key={t.id}
-                        className="p-2.5 rounded-lg bg-slate-950 border border-slate-800 flex items-center justify-between text-xs"
+                        key={item.id}
+                        className={`p-4 transition space-y-2.5 ${
+                          isPassed
+                            ? 'bg-emerald-950/10'
+                            : isFailed
+                            ? 'bg-rose-950/15'
+                            : 'hover:bg-slate-950/30'
+                        }`}
                       >
-                        <span className="text-slate-300 font-medium truncate mr-2">
-                          {isMl ? t.nameMl.split(' ')[0] : t.nameEn.split(' ')[0]}
-                        </span>
-                        <div className="flex items-center gap-1 shrink-0">
-                          <button
-                            onClick={() => updateTestStatus(t.id, isPassed ? 'pending' : 'passed')}
-                            className={`p-1 rounded transition ${
-                              isPassed
-                                ? 'bg-emerald-950 text-emerald-400 border border-emerald-600'
-                                : 'text-slate-500 hover:text-white'
-                            }`}
-                            title="Pass"
-                          >
-                            <CheckCircle2 className="w-3.5 h-3.5" />
-                          </button>
-                          <button
-                            onClick={() => updateTestStatus(t.id, isFailed ? 'pending' : 'failed')}
-                            className={`p-1 rounded transition ${
-                              isFailed
-                                ? 'bg-red-950 text-red-400 border border-red-600'
-                                : 'text-slate-500 hover:text-white'
-                            }`}
-                            title="Fail"
-                          >
-                            <XCircle className="w-3.5 h-3.5" />
-                          </button>
+                        {/* Row Header: Level Badge, Title, Tri-State Buttons */}
+                        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                          <div className="space-y-1">
+                            <div className="flex items-center gap-2">
+                              <span
+                                className={`text-[10px] font-mono px-2 py-0.2 rounded font-bold uppercase tracking-wider border ${
+                                  item.level === 'Advanced'
+                                    ? 'bg-amber-950/80 border-amber-800 text-amber-300'
+                                    : 'bg-blue-950/80 border-blue-800 text-blue-300'
+                                }`}
+                              >
+                                {item.level}
+                              </span>
+                              <h4 className="text-xs sm:text-sm font-bold text-white">
+                                {item.title}
+                              </h4>
+                            </div>
+
+                            {/* Method & Pass Criteria */}
+                            <div className="text-xs space-y-0.5 text-slate-300">
+                              <p className="flex items-baseline gap-1">
+                                <span className="text-slate-500 font-semibold text-[11px] shrink-0">
+                                  Method:
+                                </span>
+                                <span className="text-slate-300">{item.method}</span>
+                              </p>
+                              <p className="flex items-baseline gap-1 text-[11px]">
+                                <span className="text-emerald-400/90 font-semibold shrink-0">
+                                  Criteria:
+                                </span>
+                                <span className="text-slate-300 font-mono">
+                                  {item.passCriteria}
+                                </span>
+                              </p>
+                            </div>
+                          </div>
+
+                          {/* Tri-State Action Buttons: Pending / Pass / Fail */}
+                          <div className="flex items-center gap-1.5 self-start sm:self-auto shrink-0">
+                            {/* Pending Button */}
+                            <button
+                              onClick={() => updateItemStatus(item.id, 'pending')}
+                              className={`flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-semibold border transition ${
+                                isPending
+                                  ? 'bg-slate-800 border-slate-600 text-white shadow-sm'
+                                  : 'bg-slate-950 border-slate-800 text-slate-500 hover:text-slate-300'
+                              }`}
+                            >
+                              <Clock className="w-3.5 h-3.5" />
+                              <span>Pending</span>
+                            </button>
+
+                            {/* Pass Button */}
+                            <button
+                              onClick={() => updateItemStatus(item.id, 'pass')}
+                              className={`flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-semibold border transition ${
+                                isPassed
+                                  ? 'bg-emerald-600 border-emerald-500 text-white shadow-md'
+                                  : 'bg-slate-950 border-slate-800 text-slate-400 hover:text-emerald-400 hover:border-emerald-800'
+                              }`}
+                            >
+                              <CheckCircle2 className="w-3.5 h-3.5" />
+                              <span>Pass</span>
+                            </button>
+
+                            {/* Fail Button */}
+                            <button
+                              onClick={() => updateItemStatus(item.id, 'fail')}
+                              className={`flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-semibold border transition ${
+                                isFailed
+                                  ? 'bg-rose-600 border-rose-500 text-white shadow-md'
+                                  : 'bg-slate-950 border-slate-800 text-slate-400 hover:text-rose-400 hover:border-rose-800'
+                              }`}
+                            >
+                              <XCircle className="w-3.5 h-3.5" />
+                              <span>Fail</span>
+                            </button>
+
+                            {/* Note Toggle Button */}
+                            <button
+                              onClick={() =>
+                                setEditingNoteId(editingNoteId === item.id ? null : item.id)
+                              }
+                              className={`p-1.5 rounded-lg border transition ${
+                                item.note
+                                  ? 'bg-cyan-950 border-cyan-800 text-cyan-300'
+                                  : 'bg-slate-950 border-slate-800 text-slate-500 hover:text-white'
+                              }`}
+                              title={item.note ? `Note: ${item.note}` : 'Add note / measurement'}
+                            >
+                              <Edit3 className="w-3.5 h-3.5" />
+                            </button>
+                          </div>
                         </div>
+
+                        {/* Optional Technician Note Field */}
+                        {(editingNoteId === item.id || item.note) && (
+                          <div className="pt-1 flex items-center gap-2">
+                            <span className="text-[10px] font-mono text-cyan-400 font-bold uppercase shrink-0">
+                              Note:
+                            </span>
+                            <input
+                              type="text"
+                              value={item.note || ''}
+                              onChange={(e) => updateItemNote(item.id, e.target.value)}
+                              placeholder="Technician observation or voltage reading (e.g., 5.12V, 1.8A stable, small chip corner scratch)..."
+                              className="flex-1 px-2.5 py-1 rounded bg-slate-950 border border-slate-800 text-xs text-cyan-200 placeholder-slate-600 focus:outline-none focus:border-cyan-500/60 transition"
+                            />
+                            {item.note && (
+                              <button
+                                onClick={() => updateItemNote(item.id, '')}
+                                className="text-slate-500 hover:text-slate-300 text-xs"
+                                title="Clear note"
+                              >
+                                <X className="w-3.5 h-3.5" />
+                              </button>
+                            )}
+                          </div>
+                        )}
                       </div>
                     );
                   })}
+                </div>
+              )}
+            </div>
+          );
+        })}
+      </div>
+
+      {/* QUICK SENSOR TESTS DRAWER / MODAL */}
+      {showSensorDrawer && (
+        <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4 animate-fadeIn">
+          <div className="bg-slate-900 border border-slate-800 rounded-2xl max-w-2xl w-full max-h-[90vh] overflow-y-auto shadow-2xl p-6 space-y-5">
+            <div className="flex items-center justify-between border-b border-slate-800 pb-3">
+              <div className="flex items-center gap-2.5">
+                <span className="p-2 rounded-lg bg-cyan-950 border border-cyan-800 text-cyan-400">
+                  <Smartphone className="w-5 h-5" />
+                </span>
+                <div>
+                  <h3 className="text-base font-bold text-white">
+                    {isMl ? 'ലൈവ് ബ്രൗസർ ഹാർഡ്‌വെയർ സെൻസർ ടൂളുകൾ' : 'Live Browser Sensor & Display Tests'}
+                  </h3>
+                  <p className="text-xs text-slate-400">
+                    {isMl
+                      ? 'ടച്ച് സ്ക്രീൻ ഗ്രിഡ്, കളർ സൈക്കിൾ, ഓഡിയോ ടോൺ, ബാറ്ററി സ്റ്റാറ്റസ്'
+                      : 'Interactive diagnostic tools running directly in the browser'}
+                  </p>
+                </div>
               </div>
+
+              <button
+                onClick={() => setShowSensorDrawer(false)}
+                className="p-1.5 rounded-lg bg-slate-950 hover:bg-slate-800 text-slate-400 hover:text-white transition"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            {/* Live Device Specs */}
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 text-xs">
+              <div className="p-2.5 rounded-lg bg-slate-950 border border-slate-800">
+                <span className="text-[10px] text-slate-500 block uppercase font-mono">Resolution</span>
+                <span className="font-mono font-bold text-white">{deviceStats.screenRes}</span>
+              </div>
+              <div className="p-2.5 rounded-lg bg-slate-950 border border-slate-800">
+                <span className="text-[10px] text-slate-500 block uppercase font-mono">Multi-Touch</span>
+                <span className="font-mono font-bold text-white">{deviceStats.touchPoints} Points</span>
+              </div>
+              <div className="p-2.5 rounded-lg bg-slate-950 border border-slate-800">
+                <span className="text-[10px] text-slate-500 block uppercase font-mono">CPU Cores</span>
+                <span className="font-mono font-bold text-white">{deviceStats.cores} Cores</span>
+              </div>
+              <div className="p-2.5 rounded-lg bg-slate-950 border border-slate-800">
+                <span className="text-[10px] text-slate-500 block uppercase font-mono">Battery Level</span>
+                <span className="font-mono font-bold text-emerald-400">
+                  {deviceStats.batteryLevel ? `${deviceStats.batteryLevel}%` : 'N/A'}{' '}
+                  {deviceStats.isCharging && '⚡'}
+                </span>
+              </div>
+            </div>
+
+            {/* Interactive Testing Action Tiles */}
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              {/* Tile 1: Touch Screen Grid */}
+              <div className="p-4 rounded-xl bg-slate-950 border border-slate-800 space-y-3 flex flex-col justify-between">
+                <div className="space-y-1">
+                  <span className="text-xs font-bold text-white flex items-center gap-1.5">
+                    <Fingerprint className="w-4 h-4 text-purple-400" />
+                    <span>Touch Digitizer Grid Test</span>
+                  </span>
+                  <p className="text-[11px] text-slate-400">
+                    Opens 6x8 matrix. Swipe fingers across every box to identify dead touch lines.
+                  </p>
+                </div>
+                <button
+                  onClick={() => {
+                    setTouchGrid(new Array(48).fill(false));
+                    setShowTouchModal(true);
+                  }}
+                  className="w-full py-2 px-3 rounded-lg bg-purple-600 hover:bg-purple-500 text-white text-xs font-bold transition shadow"
+                >
+                  Launch Touch Grid
+                </button>
+              </div>
+
+              {/* Tile 2: Dead Pixel Color Cycle */}
+              <div className="p-4 rounded-xl bg-slate-950 border border-slate-800 space-y-3 flex flex-col justify-between">
+                <div className="space-y-1">
+                  <span className="text-xs font-bold text-white flex items-center gap-1.5">
+                    <Tv className="w-4 h-4 text-cyan-400" />
+                    <span>5-Color Dead Pixel Test</span>
+                  </span>
+                  <p className="text-[11px] text-slate-400">
+                    Fullscreen Red/Green/Blue/White/Black cycle to reveal stuck subpixels.
+                  </p>
+                </div>
+                <button
+                  onClick={() => {
+                    setPixelColorIndex(0);
+                    setShowPixelModal(true);
+                  }}
+                  className="w-full py-2 px-3 rounded-lg bg-cyan-600 hover:bg-cyan-500 text-white text-xs font-bold transition shadow"
+                >
+                  Launch Color Cycle
+                </button>
+              </div>
+
+              {/* Tile 3: Loudspeaker Audio Beep Tone */}
+              <div className="p-4 rounded-xl bg-slate-950 border border-slate-800 space-y-3 flex flex-col justify-between">
+                <div className="space-y-1">
+                  <span className="text-xs font-bold text-white flex items-center gap-1.5">
+                    <Volume2 className="w-4 h-4 text-emerald-400" />
+                    <span>Speaker Tone Generator</span>
+                  </span>
+                  <p className="text-[11px] text-slate-400">
+                    Generates 440Hz → 1kHz test sweep tone via Web Audio API.
+                  </p>
+                </div>
+                <button
+                  onClick={handleTestAudio}
+                  className={`w-full py-2 px-3 rounded-lg text-white text-xs font-bold transition shadow ${
+                    isPlayingAudio ? 'bg-rose-600 animate-pulse' : 'bg-emerald-600 hover:bg-emerald-500'
+                  }`}
+                >
+                  {isPlayingAudio ? 'Stop Playing Tone' : 'Play 1kHz Sweep Tone'}
+                </button>
+              </div>
+
+              {/* Tile 4: Haptic Vibration */}
+              <div className="p-4 rounded-xl bg-slate-950 border border-slate-800 space-y-3 flex flex-col justify-between">
+                <div className="space-y-1">
+                  <span className="text-xs font-bold text-white flex items-center gap-1.5">
+                    <Vibrate className="w-4 h-4 text-amber-400" />
+                    <span>Haptic Vibration Pulse</span>
+                  </span>
+                  <p className="text-[11px] text-slate-400">
+                    Triggers device vibration motor via navigator.vibrate() pattern.
+                  </p>
+                </div>
+                <button
+                  onClick={handleTestVibrate}
+                  className="w-full py-2 px-3 rounded-lg bg-amber-600 hover:bg-amber-500 text-white text-xs font-bold transition shadow"
+                >
+                  Trigger Vibration Pulse
+                </button>
+              </div>
+            </div>
+
+            <div className="flex justify-end pt-2">
+              <button
+                onClick={() => setShowSensorDrawer(false)}
+                className="px-4 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-white text-xs font-semibold transition"
+              >
+                Close Drawer
+              </button>
             </div>
           </div>
         </div>
-      </div>
+      )}
 
       {/* MODAL 1: Interactive Touch Screen Grid (48 Blocks) */}
       {showTouchModal && (
@@ -641,13 +963,10 @@ export const PhoneHealthCheckupView: React.FC<PhoneHealthCheckupViewProps> = ({ 
               </strong>
             </span>
             <button
-              onClick={() => {
-                updateTestStatus('touch', 'passed');
-                setShowTouchModal(false);
-              }}
+              onClick={() => setShowTouchModal(false)}
               className="px-3 py-1 rounded bg-emerald-600 text-white text-xs font-semibold"
             >
-              Mark Passed
+              Done Testing
             </button>
           </div>
         </div>
@@ -660,7 +979,6 @@ export const PhoneHealthCheckupView: React.FC<PhoneHealthCheckupViewProps> = ({ 
             if (pixelColorIndex < pixelColors.length - 1) {
               setPixelColorIndex((i) => i + 1);
             } else {
-              updateTestStatus('screen', 'passed');
               setShowPixelModal(false);
             }
           }}
