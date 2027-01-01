@@ -1191,3 +1191,24 @@ export const INITIAL_UNIVERSAL_ENTRIES: UniversalEntry[] = [
     updatedAt: new Date().toISOString(),
   },
 ];
+const STORAGE_KEY = 'mst_universal_entries_v2';
+
+export const getStoredUniversalEntries = (): UniversalEntry[] => {
+  try {
+    const saved = localStorage.getItem(STORAGE_KEY);
+    if (saved) {
+      return JSON.parse(saved);
+    }
+  } catch (e) {
+    console.error('Failed to load universal entries:', e);
+  }
+  return INITIAL_UNIVERSAL_ENTRIES;
+};
+
+export const saveStoredUniversalEntries = (entries: UniversalEntry[]): void => {
+  try {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(entries));
+  } catch (e) {
+    console.error('Failed to save universal entries:', e);
+  }
+};
