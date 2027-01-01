@@ -88,7 +88,10 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
     clearAllData();
     onDataReload();
     setUsage(getLocalStorageUsage());
-    setStatusMsg({ type: 'success', text: 'All local data cleared.' });
+    setStatusMsg({
+      type: 'success',
+      text: lang === 'ml' ? 'എല്ലാ ബെഞ്ച് ഡാറ്റയും (ജോബുകൾ, പാർട്സ്, അളവുകൾ) വിജയകരമായി മായ്ച്ചു.' : 'All bench data (jobs, parts, measurements) cleared successfully.',
+    });
   };
 
   return (

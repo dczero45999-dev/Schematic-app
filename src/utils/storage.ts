@@ -129,14 +129,14 @@ export function saveBoards(boards: DeviceBoard[]): void {
 export function getSpareParts(): SparePart[] {
   try {
     const data = localStorage.getItem(KEYS.PARTS);
-    if (data) {
+    if (data !== null) {
       return JSON.parse(data);
     }
   } catch (e) {
     console.error('Failed to load parts from localStorage', e);
   }
-  saveSpareParts(INITIAL_PARTS);
-  return INITIAL_PARTS;
+  saveSpareParts([]);
+  return [];
 }
 
 export function saveSpareParts(parts: SparePart[]): void {
@@ -151,14 +151,14 @@ export function saveSpareParts(parts: SparePart[]): void {
 export function getJobSheets(): JobSheet[] {
   try {
     const data = localStorage.getItem(KEYS.JOBS);
-    if (data) {
+    if (data !== null) {
       return JSON.parse(data);
     }
   } catch (e) {
     console.error('Failed to load jobs from localStorage', e);
   }
-  saveJobSheets(INITIAL_JOBS);
-  return INITIAL_JOBS;
+  saveJobSheets([]);
+  return [];
 }
 
 export function saveJobSheets(jobs: JobSheet[]): void {
@@ -292,20 +292,72 @@ export function importBackupJSON(file: File): Promise<boolean> {
   });
 }
 
-// Reset to initial factory data
+// Reset to initial factory data (restores all sample jobs, parts, and reference data)
 export function resetFactoryData(): void {
   saveBoards(INITIAL_BOARDS);
   saveSpareParts(INITIAL_PARTS);
   saveJobSheets(INITIAL_JOBS);
   saveDiagnosticFaults(INITIAL_FAULTS);
+  saveHardwareSolutions(INITIAL_HARDWARE_SOLUTIONS);
+  try {
+    localStorage.removeItem('mst_gr_models_worldwide_v1');
+    localStorage.removeItem('mst_universal_entries_v6');
+    localStorage.removeItem('mst_universal_entries_v5');
+    localStorage.removeItem('mst_universal_entries_v3');
+    localStorage.removeItem('fixbench_universal_list');
+    localStorage.removeItem('mst_universal_entries_v2');
+    localStorage.removeItem('mst_ai_chat_history');
+    localStorage.removeItem('mst_gr');
+    localStorage.removeItem('keypad_phones_custom_v1');
+    localStorage.removeItem('fixbench_courses_notes_v1');
+    localStorage.removeItem('fixbench_ebook_progress_v1');
+    localStorage.removeItem('fixbench_active_checklist');
+    localStorage.setItem('fixbench_bench_cleared_v4', 'true');
+  } catch {
+    // ignore
+  }
 }
 
-// Clear all data
+// Clear all bench data (completely clears technician repair tickets, parts inventory, and live multimeter readings)
 export function clearAllData(): void {
-  localStorage.removeItem(KEYS.BOARDS);
-  localStorage.removeItem(KEYS.PARTS);
-  localStorage.removeItem(KEYS.JOBS);
-  localStorage.removeItem(KEYS.FAULTS);
+  // Wipe all bench job sheets
+  saveJobSheets([]);
+  // Wipe all custom parts inventory
+  saveSpareParts([]);
+
+  // Reset reference boards to clean baseline with all live diode readings and pin notes cleared
+  const cleanBoards = INITIAL_BOARDS.map((b) => ({
+    ...b,
+    connectors: b.connectors.map((c) => ({
+      ...c,
+      pins: c.pins.map((p) => ({
+        ...p,
+        measuredGR: undefined,
+        notes: undefined,
+      })),
+    })),
+  }));
+  saveBoards(cleanBoards);
+  saveDiagnosticFaults(INITIAL_FAULTS);
+  saveHardwareSolutions(INITIAL_HARDWARE_SOLUTIONS);
+
+  try {
+    localStorage.removeItem('mst_gr_models_worldwide_v1');
+    localStorage.removeItem('mst_ai_chat_history');
+    localStorage.removeItem('mst_gr');
+    localStorage.removeItem('keypad_phones_custom_v1');
+    localStorage.removeItem('fixbench_courses_notes_v1');
+    localStorage.removeItem('fixbench_ebook_progress_v1');
+    localStorage.removeItem('fixbench_active_checklist');
+    localStorage.removeItem('mst_universal_entries_v6');
+    localStorage.removeItem('mst_universal_entries_v5');
+    localStorage.removeItem('mst_universal_entries_v3');
+    localStorage.removeItem('fixbench_universal_list');
+    localStorage.removeItem('mst_universal_entries_v2');
+    localStorage.setItem('fixbench_bench_cleared_v4', 'true');
+  } catch {
+    // ignore
+  }
 }
 
 /**

@@ -189,13 +189,31 @@ Status: In Stock / Ready for installation.`;
             />
           </div>
 
-          <button
-            onClick={handleOpenAdd}
-            className="flex items-center justify-center gap-1.5 px-4 py-2.5 bg-cyan-600 hover:bg-cyan-500 text-white rounded-lg text-xs font-semibold shadow transition whitespace-nowrap"
-          >
-            <Plus className="w-4 h-4" />
-            {t.addPart}
-          </button>
+          <div className="flex items-center gap-2">
+            {parts.length > 0 && (
+              <button
+                onClick={() => {
+                  if (window.confirm(lang === 'ml' ? 'എല്ലാ പാർട്സ് ഡാറ്റയും മായ്ക്കണമെന്ന് ഉറപ്പാണോ?' : 'Are you sure you want to clear all spare parts?')) {
+                    onUpdateParts([]);
+                    saveSpareParts([]);
+                  }
+                }}
+                className="flex items-center justify-center gap-1.5 px-3 py-2.5 bg-red-950/40 hover:bg-red-900/60 border border-red-800/60 text-red-300 rounded-lg text-xs font-semibold transition whitespace-nowrap"
+                title={lang === 'ml' ? 'എല്ലാ പാർട്സുകളും മായ്ക്കുക' : 'Clear all spare parts'}
+              >
+                <Trash2 className="w-3.5 h-3.5 text-red-400" />
+                <span>{lang === 'ml' ? 'പാർട്സ് മായ്ക്കുക' : 'Clear Parts'}</span>
+              </button>
+            )}
+
+            <button
+              onClick={handleOpenAdd}
+              className="flex items-center justify-center gap-1.5 px-4 py-2.5 bg-cyan-600 hover:bg-cyan-500 text-white rounded-lg text-xs font-semibold shadow transition whitespace-nowrap"
+            >
+              <Plus className="w-4 h-4" />
+              {t.addPart}
+            </button>
+          </div>
         </div>
 
         {/* Category Pills & Quality Select */}

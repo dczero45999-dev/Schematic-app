@@ -279,6 +279,7 @@ export type UniversalFolderId =
 export interface UniversalEntry {
   id: string;
   folderId: UniversalFolderId;
+  brand?: string;
   groupCode: string;
   compatibleModels: string;
   price: number;
@@ -286,5 +287,15 @@ export interface UniversalEntry {
   createdAt: string;
   updatedAt: string;
 }
+
+// Module 17: Worldwide GR Model Directory
+export interface GrModelDirectoryItem {
+  id: string;
+  brand: string;
+  category: 'Android' | 'Keypad';
+  series: string;
+  models: string[];
+}
+
 
 

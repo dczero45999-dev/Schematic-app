@@ -1,6 +1,6 @@
 import { DeviceBoard, BoardConnector, PlatformType, ComboPinEntry } from '../types';
 
-function createStandardConnectors(_platform: PlatformType, _modelName: string): BoardConnector[] {
+export function createStandardConnectors(_platform: PlatformType, _modelName: string): BoardConnector[] {
   const chargingPins = [
     { id: 'ch-1', pinNumber: '1-3', railName: 'VBUS_5V_IN', expectedGR: '0.560', notes: 'Type-C 5V-9V VBUS line' },
     { id: 'ch-2', pinNumber: '5', railName: 'USB_DP (D+)', expectedGR: '0.640', notes: 'USB 2.0 Data Positive' },

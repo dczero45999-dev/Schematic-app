@@ -38,9 +38,12 @@ import {
   Smartphone,
   Share2,
   Folder,
+  Globe,
 } from 'lucide-react';
 import { UniversalListView } from '../UniversalList/UniversalListView';
 import { NormalVsFaultGrTable } from './NormalVsFaultGrTable';
+import { WorldwideGrDirectoryView } from './WorldwideGrDirectoryView';
+import { createStandardConnectors, generateStandardComboPins } from '../../data/modelDirectory';
 
 interface DiodeViewProps {
   boards: DeviceBoard[];
@@ -63,11 +66,51 @@ export const DiodeView: React.FC<DiodeViewProps> = ({
   const [selectedBrandGroup, setSelectedBrandGroup] = useState<string>('all');
   const [searchQuery, setSearchQuery] = useState('');
 
-  // View mode inside selected board: 'pinouts' | 'boardview' | 'diagram' | 'reference' | 'universal'
-  const [viewMode, setViewMode] = useState<'pinouts' | 'boardview' | 'diagram' | 'reference' | 'universal'>('pinouts');
+  // View mode inside selected board: 'pinouts' | 'boardview' | 'diagram' | 'reference' | 'universal' | 'worldwide'
+  const [viewMode, setViewMode] = useState<
+    'pinouts' | 'boardview' | 'diagram' | 'reference' | 'universal' | 'worldwide'
+  >('pinouts');
 
   const [selectedBoardId, setSelectedBoardId] = useState<string>(boards[0]?.id || '');
   const [selectedConnectorId, setSelectedConnectorId] = useState<string>('');
+
+  // Handle model selected from Worldwide GR Directory
+  const handleSelectWorldwideModel = (brand: string, modelName: string) => {
+    const q = modelName.toLowerCase().trim();
+    // 1. Try to find an exact or partial matching board
+    const matched = boards.find(
+      (b) =>
+        b.model.toLowerCase() === q ||
+        b.model.toLowerCase().includes(q) ||
+        (b.subModels && b.subModels.some((sm) => sm.toLowerCase().includes(q)))
+    );
+
+    if (matched) {
+      setSelectedBoardId(matched.id);
+      setViewMode('pinouts');
+      return;
+    }
+
+    // 2. If not preloaded, create a standard board for this model
+    const cleanBrand = brand.includes('/') ? brand.split('/')[0].trim() : brand;
+    const newBoard: DeviceBoard = {
+      id: `board-ww-${Date.now()}`,
+      platform: 'android',
+      brand: cleanBrand,
+      brandGroup: brand,
+      model: modelName,
+      boardNumber: `${brand} Standard PCBA`,
+      createdAt: new Date().toISOString(),
+      updatedAt: new Date().toISOString(),
+      photos: [],
+      connectors: createStandardConnectors('android', modelName),
+      comboPins: generateStandardComboPins('android', false),
+    };
+
+    onUpdateBoards([newBoard, ...boards]);
+    setSelectedBoardId(newBoard.id);
+    setViewMode('pinouts');
+  };
 
   // Modals
   const [showAddModelModal, setShowAddModelModal] = useState(false);
@@ -460,15 +503,35 @@ export const DiodeView: React.FC<DiodeViewProps> = ({
       <div className="bg-slate-900 border border-slate-800 rounded-xl p-4 shadow-lg space-y-3">
         {/* Top Tier: Platform Badges & Actions */}
         <div className="flex flex-col md:flex-row gap-3 items-stretch md:items-center justify-between">
-          {/* Platform Tabs with Logos */}
+          {/* Platform Tabs with Logos & Worldwide Directory Button */}
           <div className="flex items-center gap-2">
-            <div className="flex items-center gap-1.5 px-3 py-2 text-xs font-bold rounded-lg bg-slate-800 text-emerald-400 border border-slate-700 shadow-sm">
+            <button
+              onClick={() => setViewMode('pinouts')}
+              className={`flex items-center gap-1.5 px-3 py-2 text-xs font-bold rounded-lg border transition shadow-sm ${
+                viewMode !== 'worldwide'
+                  ? 'bg-slate-800 text-emerald-400 border-slate-700'
+                  : 'bg-slate-950 text-slate-400 hover:text-white border-slate-800'
+              }`}
+            >
               <AndroidLogo className="w-4 h-4 text-emerald-400" />
               <span>Android & Keypad</span>
               <span className="text-[10px] px-1.5 py-0.2 rounded-full bg-slate-900 text-slate-400">
                 {boards.length}
               </span>
-            </div>
+            </button>
+
+            <button
+              onClick={() => setViewMode('worldwide')}
+              className={`flex items-center gap-1.5 px-3 py-2 text-xs font-bold rounded-lg border transition shadow-sm ${
+                viewMode === 'worldwide'
+                  ? 'bg-teal-950 text-teal-300 border-teal-600 ring-1 ring-teal-500'
+                  : 'bg-slate-950 hover:bg-slate-800 text-teal-400 border-slate-800'
+              }`}
+              title={isMl ? '1,200+ ആഗോള ഫോൺ മോഡലുകൾ' : 'Browse 1,200+ Worldwide Models Directory'}
+            >
+              <Globe className="w-4 h-4 text-teal-400" />
+              <span>1,200+ Worldwide Models</span>
+            </button>
           </div>
 
           {/* Quick Search Input */}
@@ -700,6 +763,17 @@ export const DiodeView: React.FC<DiodeViewProps> = ({
                         <Folder className="w-3.5 h-3.5" />
                         <span>{isMl ? 'യൂണിവേഴ്സൽ ലിസ്റ്റ്' : 'Universal List'}</span>
                       </button>
+                      <button
+                        onClick={() => setViewMode('worldwide')}
+                        className={`flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-md transition ${
+                          viewMode === 'worldwide'
+                            ? 'bg-slate-800 text-teal-300 shadow-sm'
+                            : 'text-slate-400 hover:text-white'
+                        }`}
+                      >
+                        <Globe className="w-3.5 h-3.5" />
+                        <span>{isMl ? 'ഡയറക്ടറി' : 'Worldwide Directory'}</span>
+                      </button>
                     </div>
 
                     {/* Camera snapshot button */}
@@ -798,6 +872,16 @@ export const DiodeView: React.FC<DiodeViewProps> = ({
               {viewMode === 'reference' && (
                 <div className="p-4 sm:p-5">
                   <NormalVsFaultGrTable lang={lang} />
+                </div>
+              )}
+
+              {/* View 2.9: Worldwide GR Models Directory */}
+              {viewMode === 'worldwide' && (
+                <div className="p-4 sm:p-5">
+                  <WorldwideGrDirectoryView
+                    lang={lang}
+                    onSelectModel={handleSelectWorldwideModel}
+                  />
                 </div>
               )}
 

@@ -353,13 +353,31 @@ export const JobSheetView: React.FC<JobSheetViewProps> = ({
             />
           </div>
 
-          <button
-            onClick={handleOpenAdd}
-            className="flex items-center justify-center gap-1.5 px-4 py-2.5 bg-cyan-600 hover:bg-cyan-500 text-white rounded-lg text-xs font-semibold shadow transition whitespace-nowrap"
-          >
-            <Plus className="w-4 h-4" />
-            {t.newJob}
-          </button>
+          <div className="flex items-center gap-2">
+            {jobs.length > 0 && (
+              <button
+                onClick={() => {
+                  if (window.confirm(lang === 'ml' ? 'എല്ലാ ബെഞ്ച് ജോബ് ഷീറ്റുകളും മായ്ക്കണമെന്ന് ഉറപ്പാണോ?' : 'Are you sure you want to clear all bench job sheets?')) {
+                    onUpdateJobs([]);
+                    saveJobSheets([]);
+                  }
+                }}
+                className="flex items-center justify-center gap-1.5 px-3 py-2.5 bg-red-950/40 hover:bg-red-900/60 border border-red-800/60 text-red-300 rounded-lg text-xs font-semibold transition whitespace-nowrap"
+                title={lang === 'ml' ? 'എല്ലാ ജോബുകളും മായ്ക്കുക' : 'Clear all bench jobs'}
+              >
+                <Trash2 className="w-3.5 h-3.5 text-red-400" />
+                <span>{lang === 'ml' ? 'ജോബുകൾ മായ്ക്കുക' : 'Clear All Jobs'}</span>
+              </button>
+            )}
+
+            <button
+              onClick={handleOpenAdd}
+              className="flex items-center justify-center gap-1.5 px-4 py-2.5 bg-cyan-600 hover:bg-cyan-500 text-white rounded-lg text-xs font-semibold shadow transition whitespace-nowrap"
+            >
+              <Plus className="w-4 h-4" />
+              {t.newJob}
+            </button>
+          </div>
         </div>
 
         {/* Status Filter Tabs */}

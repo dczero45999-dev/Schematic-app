@@ -14,6 +14,7 @@ import {
   getHardwareSolutions,
   saveHardwareSolutions,
   getLocalStorageUsage,
+  clearAllData,
 } from './utils/storage';
 import { translations } from './i18n/translations';
 import { Header, MainTabType } from './components/Header';
@@ -57,6 +58,11 @@ export default function App() {
 
   // Load data on startup
   const reloadData = () => {
+    // If bench data clear has not been triggered yet in this browser, perform it once
+    if (!localStorage.getItem('fixbench_bench_cleared_v4')) {
+      clearAllData();
+      localStorage.setItem('fixbench_bench_cleared_v4', 'true');
+    }
     setBoards(getBoards());
     setParts(getSpareParts());
     setJobs(getJobSheets());
