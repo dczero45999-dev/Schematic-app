@@ -1,5 +1,5 @@
-// FixBench Offline Service Worker
-const CACHE_NAME = 'fixbench-v1';
+// FixBench Offline Service Worker - v6
+const CACHE_NAME = 'fixbench-v6';
 
 const STATIC_ASSETS = [
   './',
@@ -33,22 +33,41 @@ self.addEventListener('activate', (event) => {
 });
 
 self.addEventListener('fetch', (event) => {
-  // Navigation or asset requests
+  // Only handle GET requests
   if (event.request.method !== 'GET') return;
 
+  const url = new URL(event.request.url);
+
+  // CRITICAL: Never intercept or cache Vite development dependencies or dev server endpoints
+  // This prevents React hook dispatcher and version chunk mismatch errors
+  if (
+    url.pathname.includes('/node_modules/') ||
+    url.pathname.includes('/@vite/') ||
+    url.pathname.includes('/@fs/') ||
+    url.pathname.includes('/src/') ||
+    url.searchParams.has('v') ||
+    url.searchParams.has('t') ||
+    url.port === '3000' ||
+    url.hostname === 'localhost' ||
+    url.hostname.includes('run.app')
+  ) {
+    return; // Pass through directly to dev server network
+  }
+
+  // Network-first for navigation requests, with offline fallback
+  if (event.request.mode === 'navigate') {
+    event.respondWith(
+      fetch(event.request).catch(() => {
+        return caches.match('./index.html') || caches.match('./');
+      })
+    );
+    return;
+  }
+
+  // Cache-first with network fallback for static assets
   event.respondWith(
     caches.match(event.request).then((cachedResponse) => {
       if (cachedResponse) {
-        // Fetch in background to update cache (stale-while-revalidate for local assets)
-        fetch(event.request).then((networkResponse) => {
-          if (networkResponse && networkResponse.status === 200) {
-            caches.open(CACHE_NAME).then((cache) => {
-              cache.put(event.request, networkResponse);
-            });
-          }
-        }).catch(() => {
-          // Ignore network errors when offline
-        });
         return cachedResponse;
       }
 
@@ -63,12 +82,8 @@ self.addEventListener('fetch', (event) => {
         });
 
         return networkResponse;
-      }).catch(() => {
-        // Fallback to cached index.html for page navigation
-        if (event.request.mode === 'navigate') {
-          return caches.match('./index.html') || caches.match('./');
-        }
       });
     })
   );
 });
+

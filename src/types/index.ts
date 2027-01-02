@@ -396,3 +396,23 @@ export interface PartPriceItem {
   wholesalePrice?: number;
   retailCharge?: number;
 }
+
+// Module 21: Fault Tree (Diagnostic Decision Tree)
+export type FaultLevel = 'Level 1 - Small' | 'Level 2 - Medium' | 'Level 3 - Big (Chip-Level)';
+
+export interface FaultTreeBranch {
+  id: string;
+  level: FaultLevel;
+  condition: string;
+  check: string;
+  solution: string;
+  keyLineOrPart: string;
+}
+
+export interface FaultTreeRoot {
+  id: string;
+  problem: string;
+  category: 'Power' | 'Charging' | 'Display' | 'Network' | 'Audio' | 'Camera & Sensors' | 'Software' | 'Physical';
+  summary: string;
+  branches: FaultTreeBranch[];
+}

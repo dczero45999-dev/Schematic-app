@@ -19,9 +19,32 @@
     <script type="module" src="/src/main.tsx"></script>
     <script>
       if ('serviceWorker' in navigator) {
-        window.addEventListener('load', () => {
-          navigator.serviceWorker.register('./sw.js').catch(() => {});
-        });
+        const isDev = window.location.hostname === 'localhost' ||
+                      window.location.port === '3000' ||
+                      window.location.hostname.includes('run.app') ||
+                      window.location.hostname.includes('webcontainer') ||
+                      window.location.hostname.includes('github.dev');
+
+        if (isDev) {
+          // In development/preview environments, purge stale caches and unregister service workers
+          navigator.serviceWorker.getRegistrations().then((registrations) => {
+            for (const registration of registrations) {
+              registration.unregister();
+            }
+          }).catch(() => {});
+
+          if ('caches' in window) {
+            caches.keys().then((names) => {
+              for (const name of names) {
+                caches.delete(name);
+              }
+            }).catch(() => {});
+          }
+        } else {
+          window.addEventListener('load', () => {
+            navigator.serviceWorker.register('./sw.js').catch(() => {});
+          });
+        }
       }
     </script>
   </body>

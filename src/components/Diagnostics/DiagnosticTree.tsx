@@ -1,502 +1,707 @@
-import React, { useState, useMemo } from 'react';
-import { DiagnosticFault, DiagnosticStep, FaultCategory, Language } from '../../types';
+import React, { useState, useMemo, useEffect } from 'react';
+import { DiagnosticFault, Language } from '../../types';
 import { translations } from '../../i18n/translations';
-import { saveDiagnosticFaults } from '../../utils/storage';
 import {
-  CheckSquare,
-  Square,
-  Plus,
-  RotateCcw,
-  Lightbulb,
+  INITIAL_FAULT_TREE,
+  FaultTreeRoot,
+  FaultTreeBranch,
+  FaultLevel,
+  getStoredFaultTree,
+  saveStoredFaultTree,
+} from '../../data/faultTreeData';
+import {
   Zap,
-  Eye,
-  Touchpad,
   BatteryCharging,
-  Cpu,
-  Radio,
-  CheckCircle2,
-  Search,
-  Wrench,
-  AlertTriangle,
+  Tv,
+  Fingerprint,
+  Wifi,
   Volume2,
   Camera,
-  Activity,
+  Cpu,
+  ShieldAlert,
+  Search,
+  Plus,
+  RotateCcw,
+  CheckCircle2,
+  AlertTriangle,
+  ArrowRight,
+  GitBranch,
   Layers,
-  FileText,
+  Wrench,
+  X,
+  Sparkles,
+  Info,
+  ChevronDown,
+  ChevronRight,
+  Compass,
+  CornerDownRight,
 } from 'lucide-react';
 
 interface DiagnosticTreeProps {
-  faults: DiagnosticFault[];
-  onUpdateFaults: (faults: DiagnosticFault[]) => void;
+  faults?: DiagnosticFault[];
+  onUpdateFaults?: (faults: DiagnosticFault[]) => void;
   lang: Language;
 }
 
-export const DiagnosticTree: React.FC<DiagnosticTreeProps> = ({
-  faults,
-  onUpdateFaults,
-  lang,
-}) => {
+export const DiagnosticTree: React.FC<DiagnosticTreeProps> = ({ lang }) => {
   const t = translations[lang];
   const isMl = lang === 'ml';
 
+  // 1. Load fault tree data from localStorage (mst_fault_tree_v1)
+  const [treeData, setTreeData] = useState<FaultTreeRoot[]>(() => getStoredFaultTree());
+
+  useEffect(() => {
+    saveStoredFaultTree(treeData);
+  }, [treeData]);
+
+  // 2. Active problem selection (default: Dead Phone)
+  const [activeProblemId, setActiveProblemId] = useState<string>('ft-dead');
+
+  // 3. Level filter ('All' | 'Level 1 - Small' | 'Level 2 - Medium' | 'Level 3 - Big (Chip-Level)')
+  const [selectedLevel, setSelectedLevel] = useState<FaultLevel | 'All'>('All');
+
+  // 4. Search query
   const [searchQuery, setSearchQuery] = useState('');
-  const [selectedCategory, setSelectedCategory] = useState<string>('all');
-  const [activeFaultId, setActiveFaultId] = useState<string>(faults[0]?.id || '');
 
-  // Modals
-  const [showAddStepModal, setShowAddStepModal] = useState(false);
-  const [newStepTitle, setNewStepTitle] = useState('');
-  const [newStepDesc, setNewStepDesc] = useState('');
-  const [newStepTip, setNewStepTip] = useState('');
+  // 5. Add custom branch modal state
+  const [isModalOpen, setIsModalOpen] = useState(false);
+  const [formProblemId, setFormProblemId] = useState<string>('ft-dead');
+  const [formLevel, setFormLevel] = useState<FaultLevel>('Level 1 - Small');
+  const [formCondition, setFormCondition] = useState('');
+  const [formCheck, setFormCheck] = useState('');
+  const [formSolution, setFormSolution] = useState('');
+  const [formKeyLine, setFormKeyLine] = useState('');
 
-  // Categories list
-  const categories: { key: string; label: string; icon: React.ReactNode }[] = [
-    { key: 'all', label: 'All Faults', icon: <Layers className="w-3.5 h-3.5" /> },
-    { key: 'power', label: t.catPower, icon: <Zap className="w-3.5 h-3.5 text-amber-400" /> },
-    { key: 'charging', label: t.catChargingFault, icon: <BatteryCharging className="w-3.5 h-3.5 text-blue-400" /> },
-    { key: 'display', label: t.catDisplayFault, icon: <Eye className="w-3.5 h-3.5 text-cyan-400" /> },
-    { key: 'touch', label: t.catTouchFault, icon: <Touchpad className="w-3.5 h-3.5 text-emerald-400" /> },
-    { key: 'camera', label: t.catCameraFault, icon: <Camera className="w-3.5 h-3.5 text-rose-400" /> },
-    { key: 'audio', label: t.catAudioFault, icon: <Volume2 className="w-3.5 h-3.5 text-yellow-400" /> },
-    { key: 'network', label: t.catNetworkFault, icon: <Radio className="w-3.5 h-3.5 text-purple-400" /> },
-    { key: 'bootloop', label: t.catBootloopFault, icon: <Cpu className="w-3.5 h-3.5 text-indigo-400" /> },
-  ];
+  // Category Icon Map
+  const categoryIconMap: Record<string, React.ReactNode> = {
+    Power: <Zap className="w-4 h-4 text-amber-400" />,
+    Charging: <BatteryCharging className="w-4 h-4 text-cyan-400" />,
+    Display: <Tv className="w-4 h-4 text-purple-400" />,
+    Network: <Wifi className="w-4 h-4 text-blue-400" />,
+    Audio: <Volume2 className="w-4 h-4 text-yellow-400" />,
+    'Camera & Sensors': <Camera className="w-4 h-4 text-rose-400" />,
+    Software: <Cpu className="w-4 h-4 text-emerald-400" />,
+    Physical: <ShieldAlert className="w-4 h-4 text-red-400" />,
+  };
 
-  // Filtered faults
-  const filteredFaults = useMemo(() => {
+  const activeProblem = useMemo(() => {
+    return treeData.find((p) => p.id === activeProblemId) || treeData[0];
+  }, [treeData, activeProblemId]);
+
+  // Filtered branches for current problem (or global search results across all problems)
+  const isGlobalSearch = searchQuery.trim().length > 0;
+
+  const searchResults = useMemo(() => {
     const q = searchQuery.toLowerCase().trim();
-    return faults.filter((f) => {
-      const matchCat = selectedCategory === 'all' || f.category === selectedCategory;
-      if (!matchCat) return false;
-      if (!q) return true;
+    if (!q) return [];
 
-      const title = (f.titleEn + ' ' + f.titleMl).toLowerCase();
-      const ic = (f.probableFaultyICEn + ' ' + f.probableFaultyICMl).toLowerCase();
-      const sol = (f.solutionEn + ' ' + f.solutionMl).toLowerCase();
-      const sym = (f.symptomsEn + ' ' + f.symptomsMl).toLowerCase();
+    const matches: { problem: FaultTreeRoot; branch: FaultTreeBranch }[] = [];
+    treeData.forEach((prob) => {
+      prob.branches.forEach((branch) => {
+        const matchSearch =
+          branch.condition.toLowerCase().includes(q) ||
+          branch.check.toLowerCase().includes(q) ||
+          branch.solution.toLowerCase().includes(q) ||
+          branch.keyLineOrPart.toLowerCase().includes(q) ||
+          prob.problem.toLowerCase().includes(q);
 
-      return title.includes(q) || ic.includes(q) || sol.includes(q) || sym.includes(q);
-    });
-  }, [faults, selectedCategory, searchQuery]);
+        const matchLevel = selectedLevel === 'All' || branch.level === selectedLevel;
 
-  const activeFault = useMemo(() => {
-    return faults.find((f) => f.id === activeFaultId) || filteredFaults[0] || faults[0];
-  }, [faults, activeFaultId, filteredFaults]);
-
-  // Toggle step completion
-  const handleToggleStep = (stepId: string) => {
-    if (!activeFault) return;
-
-    const nextFaults = faults.map((f) => {
-      if (f.id !== activeFault.id) return f;
-      return {
-        ...f,
-        steps: f.steps.map((s) => {
-          if (s.id !== stepId) return s;
-          return { ...s, completed: !s.completed };
-        }),
-      };
+        if (matchSearch && matchLevel) {
+          matches.push({ problem: prob, branch });
+        }
+      });
     });
 
-    onUpdateFaults(nextFaults);
-    saveDiagnosticFaults(nextFaults);
-  };
+    return matches;
+  }, [treeData, searchQuery, selectedLevel]);
 
-  // Reset steps
-  const handleResetFault = () => {
-    if (!activeFault) return;
-
-    const nextFaults = faults.map((f) => {
-      if (f.id !== activeFault.id) return f;
-      return {
-        ...f,
-        steps: f.steps.map((s) => ({ ...s, completed: false })),
-      };
+  // Branches for active problem
+  const filteredActiveBranches = useMemo(() => {
+    if (!activeProblem) return [];
+    return activeProblem.branches.filter((branch) => {
+      const matchLevel = selectedLevel === 'All' || branch.level === selectedLevel;
+      return matchLevel;
     });
+  }, [activeProblem, selectedLevel]);
 
-    onUpdateFaults(nextFaults);
-    saveDiagnosticFaults(nextFaults);
-  };
-
-  // Add custom step
-  const handleAddStep = () => {
-    if (!activeFault || !newStepTitle.trim()) return;
-
-    const newStep: DiagnosticStep = {
-      id: `step-${Date.now()}`,
-      titleEn: newStepTitle.trim(),
-      titleMl: newStepTitle.trim(),
-      descriptionEn: newStepDesc.trim() || undefined,
-      descriptionMl: newStepDesc.trim() || undefined,
-      microscopeTip: newStepTip.trim() || undefined,
-      completed: false,
-      isCustom: true,
-    };
-
-    const nextFaults = faults.map((f) => {
-      if (f.id !== activeFault.id) return f;
-      return {
-        ...f,
-        steps: [...f.steps, newStep],
-      };
-    });
-
-    onUpdateFaults(nextFaults);
-    saveDiagnosticFaults(nextFaults);
-
-    setShowAddStepModal(false);
-    setNewStepTitle('');
-    setNewStepDesc('');
-    setNewStepTip('');
-  };
-
-  const getCategoryIcon = (cat: FaultCategory) => {
-    switch (cat) {
-      case 'power': return <Zap className="w-4 h-4 text-amber-400" />;
-      case 'charging': return <BatteryCharging className="w-4 h-4 text-blue-400" />;
-      case 'display': return <Eye className="w-4 h-4 text-cyan-400" />;
-      case 'touch': return <Touchpad className="w-4 h-4 text-emerald-400" />;
-      case 'camera': return <Camera className="w-4 h-4 text-rose-400" />;
-      case 'audio': return <Volume2 className="w-4 h-4 text-yellow-400" />;
-      case 'network': return <Radio className="w-4 h-4 text-purple-400" />;
-      case 'bootloop': return <Cpu className="w-4 h-4 text-indigo-400" />;
+  // Level Styling Helper
+  const getLevelBadge = (level: FaultLevel) => {
+    switch (level) {
+      case 'Level 1 - Small':
+        return {
+          label: 'Level 1 (Small)',
+          badgeClass: 'bg-emerald-950/90 border-emerald-800 text-emerald-300',
+          borderAccent: 'border-l-4 border-l-emerald-500',
+          dotClass: 'bg-emerald-400',
+          stepTag: 'Zero-Cost / Non-Invasive',
+        };
+      case 'Level 2 - Medium':
+        return {
+          label: 'Level 2 (Medium)',
+          badgeClass: 'bg-cyan-950/90 border-cyan-800 text-cyan-300',
+          borderAccent: 'border-l-4 border-l-cyan-500',
+          dotClass: 'bg-cyan-400',
+          stepTag: 'Module / Sub-Board Swap',
+        };
+      case 'Level 3 - Big (Chip-Level)':
+        return {
+          label: 'Level 3 (Chip-Level)',
+          badgeClass: 'bg-rose-950/90 border-rose-800 text-rose-300',
+          borderAccent: 'border-l-4 border-l-rose-500',
+          dotClass: 'bg-rose-400',
+          stepTag: 'Micro-Soldering / Multimeter GR',
+        };
     }
   };
 
-  if (!activeFault) return null;
+  // Open modal for adding custom branch
+  const handleOpenAddModal = (probId?: string) => {
+    setFormProblemId(probId || activeProblemId);
+    setFormLevel('Level 1 - Small');
+    setFormCondition('');
+    setFormCheck('');
+    setFormSolution('');
+    setFormKeyLine('');
+    setIsModalOpen(true);
+  };
 
-  const completedCount = activeFault.steps.filter((s) => s.completed).length;
-  const totalCount = activeFault.steps.length;
-  const progressPercent = totalCount > 0 ? Math.round((completedCount / totalCount) * 100) : 0;
+  // Save new custom branch
+  const handleSaveCustomBranch = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!formCondition.trim() || !formSolution.trim()) return;
+
+    const newBranch: FaultTreeBranch = {
+      id: `ft-branch-${Date.now()}`,
+      level: formLevel,
+      condition: formCondition.trim(),
+      check: formCheck.trim() || 'Visual and multimeter inspection',
+      solution: formSolution.trim(),
+      keyLineOrPart: formKeyLine.trim() || 'Custom Line / Part',
+    };
+
+    setTreeData((prev) =>
+      prev.map((prob) =>
+        prob.id === formProblemId
+          ? {
+              ...prob,
+              branches: [...prob.branches, newBranch],
+            }
+          : prob
+      )
+    );
+
+    setIsModalOpen(false);
+  };
+
+  // Delete branch
+  const handleDeleteBranch = (problemId: string, branchId: string) => {
+    if (window.confirm(isMl ? 'ഈ ബ്രാഞ്ച് നീക്കം ചെയ്യണോ?' : 'Delete this diagnostic branch?')) {
+      setTreeData((prev) =>
+        prev.map((prob) =>
+          prob.id === problemId
+            ? {
+                ...prob,
+                branches: prob.branches.filter((b) => b.id !== branchId),
+              }
+            : prob
+        )
+      );
+    }
+  };
+
+  // Reset to default tree
+  const handleResetTree = () => {
+    if (
+      window.confirm(
+        isMl
+          ? 'എല്ലാ ഫോൾട്ട് ട്രീകളും ഡിഫോൾട്ട് ബെഞ്ച്മാർക്കുകളിലേക്ക് റീസെറ്റ് ചെയ്യണോ?'
+          : 'Reset all fault decision trees to default benchmarks?'
+      )
+    ) {
+      setTreeData(INITIAL_FAULT_TREE);
+    }
+  };
 
   return (
     <div className="space-y-6">
-      {/* Top Search & Filter Bar */}
-          <div className="bg-slate-900 border border-slate-800 rounded-xl p-4 shadow-lg space-y-3">
-            <div className="flex flex-col sm:flex-row gap-3 items-stretch sm:items-center justify-between">
-              <div className="relative flex-1">
-                <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
-                <input
-                  type="text"
-                  value={searchQuery}
-                  onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder="Search symptom, IC (e.g. WTR, PM6150, Backlight, IMEI, Touch)..."
-              className="w-full bg-slate-950 border border-slate-700/80 rounded-lg pl-10 pr-4 py-2.5 text-sm text-slate-100 placeholder-slate-500 focus:outline-none focus:border-cyan-500 transition"
-            />
+      {/* Top Banner: Diagnostic Decision Tree Header */}
+      <div className="bg-slate-900 border border-slate-800 rounded-xl p-5 shadow-lg space-y-4">
+        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+          <div className="flex items-center gap-3">
+            <div className="p-2.5 rounded-xl bg-cyan-950/80 border border-cyan-800/80 text-cyan-400 shadow-inner">
+              <GitBranch className="w-5 h-5" />
+            </div>
+            <div>
+              <div className="flex items-center gap-2">
+                <h2 className="text-lg sm:text-xl font-bold text-white tracking-tight">
+                  {isMl ? 'ഫോൾട്ട് ട്രീ: ഡയഗ്നോസ്റ്റിക് ഡിസിഷൻ ട്രീ' : 'Fault Tree: Diagnostic Decision Tree'}
+                </h2>
+                <span className="text-[10px] font-mono px-2 py-0.5 rounded bg-cyan-950 border border-cyan-800 text-cyan-300 font-bold uppercase tracking-wider">
+                  TRIAGE ENGINE
+                </span>
+              </div>
+              <p className="text-xs text-slate-400 mt-0.5">
+                {isMl
+                  ? 'ലെവൽ 1 (ലളിതമായത്) → ലെവൽ 2 (മീഡിയം) → ലെവൽ 3 (ചിപ്പ് ലെവൽ) ക്രമത്തിൽ തകരാറുകൾ കണ്ടുപിടിക്കുക'
+                  : 'Start with the easiest fix first: Level 1 (Small) → Level 2 (Medium) → Level 3 (Chip-Level micro-soldering)'}
+              </p>
+            </div>
           </div>
 
-          <div className="text-xs font-mono text-cyan-400 px-3 py-2 bg-slate-950 border border-slate-800 rounded-lg whitespace-nowrap text-center">
-            {filteredFaults.length} {t.faultEncyclopedia} Entries
+          {/* Action Buttons: Add Branch & Reset */}
+          <div className="flex items-center gap-2 self-start lg:self-auto">
+            <button
+              onClick={() => handleOpenAddModal(activeProblemId)}
+              className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold bg-cyan-600 hover:bg-cyan-500 text-white transition shadow-sm"
+            >
+              <Plus className="w-4 h-4 stroke-[2.5]" />
+              <span>{isMl ? '+ ബ്രാഞ്ച് ചേർക്കുക' : '+ Add Custom Branch'}</span>
+            </button>
+
+            <button
+              onClick={handleResetTree}
+              className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-slate-950 border border-slate-800 hover:border-slate-700 text-slate-400 hover:text-white transition"
+              title="Reset to default benchmark decision trees"
+            >
+              <RotateCcw className="w-3.5 h-3.5" />
+              <span>Reset</span>
+            </button>
           </div>
         </div>
 
-        {/* Category Filter Pills */}
-        <div className="flex items-center gap-1.5 overflow-x-auto pb-1 pt-1 border-t border-slate-800/80">
-          {categories.map((c) => (
-            <button
-              key={c.key}
-              onClick={() => setSelectedCategory(c.key)}
-              className={`flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-lg whitespace-nowrap transition ${
-                selectedCategory === c.key
-                  ? 'bg-cyan-500/20 text-cyan-300 border border-cyan-500/50 shadow-sm'
-                  : 'bg-slate-950 text-slate-400 hover:text-slate-200 border border-slate-800'
-              }`}
-            >
-              {c.icon}
-              <span>{c.label}</span>
-            </button>
-          ))}
+        {/* Triage Guidance Info Bar */}
+        <div className="p-3 rounded-lg bg-slate-950 border border-slate-800 text-xs text-slate-300 flex items-start gap-2.5">
+          <Info className="w-4 h-4 text-cyan-400 shrink-0 mt-0.5" />
+          <p className="leading-relaxed text-[11px] text-slate-300">
+            <strong className="text-white font-semibold">Technician Triage Principle:</strong> Always verify{' '}
+            <strong className="text-emerald-400">Level 1</strong> (cleaning, force reboot, battery voltage) before opening the phone.{' '}
+            If unresolved, proceed to <strong className="text-cyan-400">Level 2</strong> (swap CC sub-board, battery, or screen combo).{' '}
+            Only proceed to <strong className="text-rose-400">Level 3</strong> (heat, flux, and IC removal) when primary diode-mode (GR) measurements confirm a board-level fault.
+          </p>
         </div>
       </div>
 
-      {/* Main Layout: Faults Directory Sidebar + Active Encyclopedia Entry */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-        {/* Left Faults List (4 cols) */}
-        <div className="lg:col-span-4 space-y-2 max-h-[680px] overflow-y-auto pr-1">
-          {filteredFaults.map((f) => {
-            const isSelected = activeFault?.id === f.id;
-            const doneSteps = f.steps.filter((s) => s.completed).length;
+      {/* 9 Core Main Problems Selector Bar */}
+      <div className="bg-slate-900 border border-slate-800 rounded-xl p-4 shadow-sm space-y-3">
+        <div className="flex items-center justify-between">
+          <span className="text-[11px] font-bold text-slate-400 uppercase tracking-wider flex items-center gap-1.5">
+            <Compass className="w-3.5 h-3.5 text-cyan-400" />
+            <span>Select Main Problem to Triage (9 Core Sections):</span>
+          </span>
+          <span className="text-[11px] text-slate-500 font-mono">
+            Active: <strong className="text-cyan-300">{activeProblem.category}</strong>
+          </span>
+        </div>
 
+        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2">
+          {treeData.map((item) => {
+            const isSelected = activeProblemId === item.id;
             return (
-              <div
-                key={f.id}
-                onClick={() => setActiveFaultId(f.id)}
-                className={`p-3.5 rounded-xl border cursor-pointer transition flex items-start gap-3 ${
+              <button
+                key={item.id}
+                onClick={() => {
+                  setActiveProblemId(item.id);
+                  setSearchQuery('');
+                }}
+                className={`p-2.5 rounded-xl border text-left transition flex flex-col justify-between gap-1.5 ${
                   isSelected
-                    ? 'bg-slate-800/95 border-cyan-500/70 shadow-lg ring-1 ring-cyan-500/30'
-                    : 'bg-slate-900/70 border-slate-800 hover:bg-slate-850 hover:border-slate-700'
+                    ? 'bg-cyan-950/80 border-cyan-500/80 shadow-md ring-1 ring-cyan-500/50'
+                    : 'bg-slate-950 border-slate-800 hover:border-slate-700 text-slate-300'
                 }`}
               >
-                <div className="mt-0.5 p-1 rounded bg-slate-950 border border-slate-800">
-                  {getCategoryIcon(f.category)}
+                <div className="flex items-center justify-between">
+                  <span className="p-1 rounded-md bg-slate-900 border border-slate-800">
+                    {categoryIconMap[item.category] || <Zap className="w-3.5 h-3.5" />}
+                  </span>
+                  <span className="text-[10px] font-mono px-1.5 py-0.2 rounded-full bg-slate-900 text-slate-400">
+                    {item.branches.length} steps
+                  </span>
                 </div>
-
-                <div className="flex-1 min-w-0">
-                  <div className="flex items-center justify-between text-[11px] text-slate-400 font-mono">
-                    <span className="uppercase tracking-wider text-cyan-400/90">{f.category}</span>
-                    <span>{doneSteps}/{f.steps.length} done</span>
-                  </div>
-                  <h4 className="font-semibold text-xs text-white mt-0.5 line-clamp-2 leading-snug">
-                    {lang === 'ml' ? f.titleMl : f.titleEn}
+                <div>
+                  <h4
+                    className={`text-xs font-bold leading-tight truncate ${
+                      isSelected ? 'text-white' : 'text-slate-200'
+                    }`}
+                  >
+                    {item.problem.split('/')[0].trim()}
                   </h4>
-                  <p className="text-[11px] text-slate-400 line-clamp-1 mt-1">
-                    {lang === 'ml' ? f.probableFaultyICMl : f.probableFaultyICEn}
-                  </p>
+                  <span className="text-[10px] text-slate-500 block truncate mt-0.5">
+                    {item.category}
+                  </span>
                 </div>
-              </div>
+              </button>
             );
           })}
+        </div>
+      </div>
 
-          {filteredFaults.length === 0 && (
-            <div className="p-8 text-center bg-slate-900 border border-slate-800 rounded-xl text-slate-400 text-xs">
-              No matching fault entries found.
-            </div>
+      {/* Search & Level Filter Toolbar */}
+      <div className="bg-slate-900 border border-slate-800 rounded-xl p-4 shadow-sm flex flex-col md:flex-row md:items-center justify-between gap-3">
+        {/* Search Bar matching Line, IC, symptom */}
+        <div className="relative flex-1 max-w-md">
+          <Search className="w-4 h-4 absolute left-3 top-2.5 text-slate-400" />
+          <input
+            type="text"
+            value={searchQuery}
+            onChange={(e) => setSearchQuery(e.target.value)}
+            placeholder="Search symptoms, line names (BAT_ID, VPH_PWR, LED_A, 9008, RFFE)..."
+            className="w-full pl-9 pr-8 py-2 rounded-lg bg-slate-950 border border-slate-800 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-cyan-500/60 transition"
+          />
+          {searchQuery && (
+            <button
+              onClick={() => setSearchQuery('')}
+              className="absolute right-2.5 top-2.5 text-slate-500 hover:text-slate-300"
+            >
+              <X className="w-3.5 h-3.5" />
+            </button>
           )}
         </div>
 
-        {/* Right Active Fault Encyclopedia & Repair Workflow (8 cols) */}
-        <div className="lg:col-span-8 space-y-4">
-          <div className="bg-slate-900 border border-slate-800 rounded-xl overflow-hidden shadow-xl">
-            {/* Header Banner */}
-            <div className="p-5 bg-gradient-to-r from-slate-900 via-slate-850 to-slate-900 border-b border-slate-800">
-              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                <div>
-                  <div className="flex items-center gap-2">
-                    {getCategoryIcon(activeFault.category)}
-                    <span className="text-xs font-mono uppercase tracking-wider text-cyan-400 font-bold">
-                      {activeFault.category.toUpperCase()} DIAGNOSIS
-                    </span>
-                  </div>
-                  <h2 className="text-lg sm:text-xl font-bold text-white mt-1">
-                    {lang === 'ml' ? activeFault.titleMl : activeFault.titleEn}
-                  </h2>
-                </div>
+        {/* Level Filter Tabs */}
+        <div className="flex items-center gap-1.5 bg-slate-950 p-1 rounded-lg border border-slate-800 overflow-x-auto scrollbar-none">
+          {(['All', 'Level 1 - Small', 'Level 2 - Medium', 'Level 3 - Big (Chip-Level)'] as const).map(
+            (lvl) => {
+              const isSelected = selectedLevel === lvl;
+              return (
+                <button
+                  key={lvl}
+                  onClick={() => setSelectedLevel(lvl)}
+                  className={`px-2.5 py-1 rounded-md text-xs font-semibold whitespace-nowrap transition ${
+                    isSelected
+                      ? 'bg-slate-800 text-white shadow-sm'
+                      : 'text-slate-400 hover:text-slate-200'
+                  }`}
+                >
+                  {lvl === 'All' ? 'All Levels' : lvl.split('-')[0].trim()}
+                </button>
+              );
+            }
+          )}
+        </div>
+      </div>
 
-                <div className="flex items-center gap-2 flex-shrink-0">
-                  <button
-                    onClick={handleResetFault}
-                    className="flex items-center gap-1.5 px-3 py-1.5 text-xs text-slate-300 hover:text-white bg-slate-800 border border-slate-700 rounded-lg transition"
-                  >
-                    <RotateCcw className="w-3.5 h-3.5 text-amber-400" />
-                    <span>Reset</span>
-                  </button>
-                  <button
-                    onClick={() => setShowAddStepModal(true)}
-                    className="flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-white bg-cyan-600 hover:bg-cyan-500 rounded-lg shadow transition"
-                  >
-                    <Plus className="w-3.5 h-3.5" />
-                    <span>{t.addCustomStep}</span>
-                  </button>
-                </div>
-              </div>
+      {/* Main Decision Tree View: Global Search Results OR Sequential Step Cards */}
+      {isGlobalSearch ? (
+        // GLOBAL SEARCH RESULTS
+        <div className="space-y-4">
+          <div className="flex items-center justify-between text-xs text-slate-400 px-1">
+            <span>
+              Found <strong className="text-cyan-400 font-mono">{searchResults.length}</strong> matching diagnostic branches across all problems
+            </span>
+            <button
+              onClick={() => setSearchQuery('')}
+              className="text-cyan-400 hover:underline"
+            >
+              Clear search
+            </button>
+          </div>
 
-              {/* Reported Symptoms */}
-              <div className="mt-3 p-3 rounded-lg bg-slate-950/80 border border-slate-800 text-xs">
-                <span className="text-[10px] uppercase font-mono text-red-400 font-semibold block">
-                  {t.symptoms}:
-                </span>
-                <p className="text-slate-300 mt-0.5 leading-relaxed">
-                  {lang === 'ml' ? activeFault.symptomsMl : activeFault.symptomsEn}
-                </p>
-              </div>
-
-              {/* 3-Column Diagnostic Bench Cards */}
-              <div className="grid grid-cols-1 md:grid-cols-3 gap-3 mt-3">
-                {/* Probable Faulty IC */}
-                <div className="bg-slate-950/90 p-3 rounded-lg border border-slate-800">
-                  <span className="text-[10px] uppercase font-mono text-amber-400 block font-semibold flex items-center gap-1">
-                    <Cpu className="w-3.5 h-3.5" />
-                    {t.probableFaultyIC}
-                  </span>
-                  <p className="text-xs font-medium text-slate-100 mt-1 leading-snug">
-                    {lang === 'ml' ? activeFault.probableFaultyICMl : activeFault.probableFaultyICEn}
-                  </p>
-                </div>
-
-                {/* Operating Voltages */}
-                <div className="bg-slate-950/90 p-3 rounded-lg border border-slate-800">
-                  <span className="text-[10px] uppercase font-mono text-cyan-400 block font-semibold flex items-center gap-1">
-                    <Zap className="w-3.5 h-3.5" />
-                    {t.voltageChecks}
-                  </span>
-                  <p className="text-xs font-mono text-slate-200 mt-1 leading-snug">
-                    {lang === 'ml' ? activeFault.voltageChecksMl : activeFault.voltageChecksEn}
-                  </p>
-                </div>
-
-                {/* Diode GR Checks */}
-                <div className="bg-slate-950/90 p-3 rounded-lg border border-slate-800">
-                  <span className="text-[10px] uppercase font-mono text-emerald-400 block font-semibold flex items-center gap-1">
-                    <Activity className="w-3.5 h-3.5" />
-                    {t.grChecks}
-                  </span>
-                  <p className="text-xs font-mono text-slate-200 mt-1 leading-snug">
-                    {lang === 'ml' ? activeFault.grChecksMl : activeFault.grChecksEn}
-                  </p>
-                </div>
-              </div>
-
-              {/* Practical Repair Solution Banner */}
-              <div className="mt-3 p-3.5 rounded-lg bg-emerald-950/40 border border-emerald-800/70 text-xs">
-                <span className="text-[10px] uppercase font-mono text-emerald-400 font-bold flex items-center gap-1.5">
-                  <Wrench className="w-3.5 h-3.5 text-emerald-400" />
-                  {t.repairSolution}:
-                </span>
-                <p className="text-emerald-100 mt-1 leading-relaxed font-medium">
-                  {lang === 'ml' ? activeFault.solutionMl : activeFault.solutionEn}
-                </p>
-              </div>
-
-              {/* Progress Checklist Bar */}
-              <div className="mt-4 pt-3 border-t border-slate-800/80">
-                <div className="flex items-center justify-between text-xs mb-1.5">
-                  <span className="text-slate-400 font-mono">
-                    Diagnostic Bench Checklist ({completedCount}/{totalCount})
-                  </span>
-                  <span className="text-cyan-400 font-mono font-bold">{progressPercent}%</span>
-                </div>
-                <div className="w-full h-2 bg-slate-950 rounded-full overflow-hidden border border-slate-800">
-                  <div
-                    className="h-full bg-gradient-to-r from-cyan-500 to-emerald-500 transition-all duration-300 rounded-full"
-                    style={{ width: `${progressPercent}%` }}
-                  />
-                </div>
-              </div>
+          {searchResults.length === 0 ? (
+            <div className="bg-slate-900 border border-slate-800 rounded-xl p-12 text-center space-y-2">
+              <Search className="w-8 h-8 text-slate-600 mx-auto" />
+              <p className="text-sm font-semibold text-slate-300">No diagnostic branches found</p>
+              <p className="text-xs text-slate-500">
+                Try searching for IC names (PMIC, OVP, PA), line names (VPH_PWR, BAT_ID, LED_A), or symptoms.
+              </p>
             </div>
-
-            {/* Checklist Items */}
-            <div className="p-4 sm:p-5 divide-y divide-slate-800/60">
-              {activeFault.steps.map((step, idx) => {
-                const isDone = step.completed;
-                const title = lang === 'ml' ? step.titleMl : step.titleEn;
-                const desc = lang === 'ml' ? step.descriptionMl : step.descriptionEn;
-
+          ) : (
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              {searchResults.map(({ problem, branch }) => {
+                const badge = getLevelBadge(branch.level);
                 return (
                   <div
-                    key={step.id}
-                    onClick={() => handleToggleStep(step.id)}
-                    className={`py-3.5 px-3 rounded-xl transition cursor-pointer flex items-start gap-3.5 ${
-                      isDone ? 'bg-slate-950/60 opacity-80' : 'hover:bg-slate-850/60'
-                    }`}
+                    key={branch.id}
+                    className={`bg-slate-900 border border-slate-800 rounded-xl p-4.5 shadow-sm space-y-3 ${badge.borderAccent}`}
                   >
-                    <div className="mt-0.5 text-slate-400">
-                      {isDone ? (
-                        <CheckSquare className="w-5 h-5 text-emerald-400" />
-                      ) : (
-                        <Square className="w-5 h-5 text-slate-600 hover:text-slate-400" />
-                      )}
+                    <div className="flex items-center justify-between">
+                      <span className="text-[10px] font-mono px-2 py-0.5 rounded bg-slate-950 border border-slate-800 text-cyan-300 font-bold">
+                        {problem.category} • {problem.problem.split('/')[0].trim()}
+                      </span>
+                      <span
+                        className={`text-[10px] font-mono px-2 py-0.5 rounded font-bold border ${badge.badgeClass}`}
+                      >
+                        {badge.label}
+                      </span>
                     </div>
 
-                    <div className="flex-1 min-w-0">
-                      <div className="flex items-center gap-2">
-                        <span className="text-xs font-mono text-cyan-400 font-semibold">
-                          Step {idx + 1}
+                    <div className="space-y-1">
+                      <h4 className="text-xs font-bold text-white flex items-baseline gap-1.5">
+                        <span className="text-slate-500 font-normal">Condition:</span>
+                        <span>{branch.condition}</span>
+                      </h4>
+                      <p className="text-xs text-slate-300">
+                        <strong className="text-slate-400 font-medium">Check:</strong> {branch.check}
+                      </p>
+                    </div>
+
+                    <div className="p-2.5 rounded-lg bg-slate-950 border border-slate-800 space-y-1">
+                      <div className="flex items-center justify-between text-[11px] font-mono">
+                        <span className="text-emerald-400 font-bold flex items-center gap-1">
+                          <CheckCircle2 className="w-3.5 h-3.5" /> Solution:
                         </span>
-                        <h4
-                          className={`text-sm font-semibold transition ${
-                            isDone ? 'line-through text-slate-400' : 'text-white'
-                          }`}
-                        >
-                          {title}
-                        </h4>
+                        <span className="px-1.5 py-0.2 rounded bg-cyan-950 border border-cyan-800 text-cyan-300 font-bold text-[10px]">
+                          {branch.keyLineOrPart}
+                        </span>
                       </div>
-
-                      {desc && (
-                        <p className="text-xs text-slate-400 mt-1 leading-relaxed">
-                          {desc}
-                        </p>
-                      )}
-
-                      {step.microscopeTip && (
-                        <div className="mt-2 p-2 rounded-lg bg-cyan-950/30 border border-cyan-800/50 flex items-start gap-2 text-xs text-cyan-200">
-                          <Lightbulb className="w-4 h-4 text-cyan-400 flex-shrink-0 mt-0.5" />
-                          <div>
-                            <strong className="text-cyan-300 font-semibold">
-                              {t.tipHeader}
-                            </strong>{' '}
-                            <span>{step.microscopeTip}</span>
-                          </div>
-                        </div>
-                      )}
+                      <p className="text-xs text-white leading-relaxed">{branch.solution}</p>
                     </div>
                   </div>
                 );
               })}
             </div>
-
-            {completedCount === totalCount && totalCount > 0 && (
-              <div className="p-4 bg-emerald-950/40 border-t border-emerald-800/60 flex items-center justify-center gap-2 text-emerald-300 text-xs font-semibold">
-                <CheckCircle2 className="w-4 h-4 text-emerald-400" />
-                <span>All diagnostic steps completed! Ready for phone reassembly and testing.</span>
-              </div>
-            )}
-          </div>
+          )}
         </div>
-      </div>
-
-      {/* MODAL: Add Custom Step */}
-      {showAddStepModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 backdrop-blur-sm p-4">
-          <div className="w-full max-w-md bg-slate-900 border border-slate-800 rounded-xl p-5 shadow-2xl space-y-4">
-            <h3 className="text-base font-bold text-white flex items-center gap-2">
-              <Plus className="w-4 h-4 text-cyan-400" />
-              {t.addCustomStep}
-            </h3>
-
-            <div className="space-y-3 text-xs">
+      ) : (
+        // SEQUENTIAL STEP-DOWN DECISION CARDS FOR ACTIVE PROBLEM
+        <div className="space-y-5">
+          {/* Active Problem Summary Banner */}
+          <div className="bg-slate-900 border border-slate-800 rounded-xl p-4.5 shadow-md flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div className="flex items-center gap-3">
+              <span className="p-2.5 rounded-xl bg-slate-950 border border-slate-800 text-cyan-400">
+                {categoryIconMap[activeProblem.category]}
+              </span>
               <div>
-                <label className="block text-slate-400 mb-1">{t.stepName} *</label>
-                <input
-                  type="text"
-                  value={newStepTitle}
-                  onChange={(e) => setNewStepTitle(e.target.value)}
-                  placeholder="e.g. Check audio codec IC Master Clock pad"
-                  className="w-full bg-slate-950 border border-slate-700 rounded-lg p-2.5 text-slate-200 focus:outline-none focus:border-cyan-500"
-                />
-              </div>
-
-              <div>
-                <label className="block text-slate-400 mb-1">Details & Procedure</label>
-                <textarea
-                  value={newStepDesc}
-                  onChange={(e) => setNewStepDesc(e.target.value)}
-                  rows={2}
-                  placeholder="e.g. Clean under microscope and verify coil continuity with multimeter"
-                  className="w-full bg-slate-950 border border-slate-700 rounded-lg p-2.5 text-slate-200 focus:outline-none focus:border-cyan-500"
-                />
-              </div>
-
-              <div>
-                <label className="block text-slate-400 mb-1">{t.microscopeAdvice}</label>
-                <input
-                  type="text"
-                  value={newStepTip}
-                  onChange={(e) => setNewStepTip(e.target.value)}
-                  placeholder="e.g. Inspect solder balls under 40x magnification"
-                  className="w-full bg-slate-950 border border-slate-700 rounded-lg p-2.5 text-slate-200 focus:outline-none focus:border-cyan-500"
-                />
+                <span className="text-[10px] font-mono uppercase tracking-wider text-slate-400 font-bold">
+                  {activeProblem.category} Decision Tree
+                </span>
+                <h3 className="text-base font-bold text-white leading-tight">
+                  {activeProblem.problem}
+                </h3>
+                <p className="text-xs text-slate-400 mt-0.5">{activeProblem.summary}</p>
               </div>
             </div>
 
-            <div className="flex items-center justify-end gap-2 pt-2 border-t border-slate-800">
-              <button
-                onClick={() => setShowAddStepModal(false)}
-                className="px-4 py-2 text-xs font-medium text-slate-400 hover:text-white rounded-lg transition"
-              >
-                {t.cancel}
-              </button>
-              <button
-                onClick={handleAddStep}
-                disabled={!newStepTitle.trim()}
-                className="px-4 py-2 text-xs font-medium bg-cyan-600 hover:bg-cyan-500 disabled:opacity-50 text-white rounded-lg transition"
-              >
-                {t.save}
-              </button>
+            <div className="flex items-center gap-2 self-start sm:self-auto font-mono text-xs">
+              <span className="px-2.5 py-1 rounded-lg bg-slate-950 border border-slate-800 text-slate-300">
+                Total Steps: <strong className="text-cyan-400">{filteredActiveBranches.length}</strong>
+              </span>
             </div>
           </div>
+
+          {/* Sequential Decision Branch Stack */}
+          {filteredActiveBranches.length === 0 ? (
+            <div className="bg-slate-900 border border-slate-800 rounded-xl p-12 text-center space-y-2">
+              <Info className="w-8 h-8 text-slate-600 mx-auto" />
+              <p className="text-sm font-semibold text-slate-300">No decision branches found for this level</p>
+              <p className="text-xs text-slate-500">
+                Switch to "All Levels" to view the complete diagnostic triage sequence.
+              </p>
+            </div>
+          ) : (
+            <div className="space-y-3.5 relative">
+              {filteredActiveBranches.map((branch, index) => {
+                const badge = getLevelBadge(branch.level);
+                const isCustom = branch.id.startsWith('ft-branch-');
+
+                return (
+                  <div
+                    key={branch.id}
+                    className={`bg-slate-900 border border-slate-800 hover:border-slate-700 rounded-xl p-5 shadow-sm space-y-3.5 transition group ${badge.borderAccent}`}
+                  >
+                    {/* Step Card Header */}
+                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-slate-800/80 pb-3">
+                      <div className="flex items-center gap-2.5">
+                        <span className="w-6 h-6 rounded-full bg-slate-950 border border-slate-800 text-slate-300 font-mono text-xs font-bold flex items-center justify-center">
+                          {index + 1}
+                        </span>
+
+                        <span
+                          className={`text-[10px] font-mono px-2 py-0.5 rounded font-bold border uppercase tracking-wider ${badge.badgeClass}`}
+                        >
+                          {badge.label}
+                        </span>
+
+                        <span className="text-[11px] text-slate-400 hidden sm:inline">
+                          • {badge.stepTag}
+                        </span>
+                      </div>
+
+                      {/* Key Line / Test Point Monospace Tag */}
+                      <div className="flex items-center gap-2 self-start sm:self-auto">
+                        <span className="font-mono text-xs font-bold px-2 py-0.5 rounded bg-slate-950 border border-slate-800 text-cyan-300">
+                          {branch.keyLineOrPart}
+                        </span>
+
+                        {isCustom && (
+                          <button
+                            onClick={() => handleDeleteBranch(activeProblem.id, branch.id)}
+                            className="p-1 rounded text-slate-500 hover:text-rose-400 transition"
+                            title="Delete custom branch"
+                          >
+                            <X className="w-3.5 h-3.5" />
+                          </button>
+                        )}
+                      </div>
+                    </div>
+
+                    {/* Step Content: Condition & What to Check */}
+                    <div className="grid grid-cols-1 md:grid-cols-12 gap-3 text-xs">
+                      {/* Left: Trigger Condition (4 cols) */}
+                      <div className="md:col-span-4 p-3 rounded-lg bg-slate-950 border border-slate-800/90 space-y-1">
+                        <span className="text-[10px] font-bold text-slate-500 uppercase tracking-wider block">
+                          1. Condition / Symptom
+                        </span>
+                        <p className="font-semibold text-white leading-relaxed">
+                          {branch.condition}
+                        </p>
+                      </div>
+
+                      {/* Middle: Diagnostic Check (4 cols) */}
+                      <div className="md:col-span-4 p-3 rounded-lg bg-slate-950 border border-slate-800/90 space-y-1">
+                        <span className="text-[10px] font-bold text-slate-500 uppercase tracking-wider block">
+                          2. Diagnostic Procedure / Test
+                        </span>
+                        <p className="text-slate-300 leading-relaxed">
+                          {branch.check}
+                        </p>
+                      </div>
+
+                      {/* Right: Prescribed Solution (4 cols) */}
+                      <div className="md:col-span-4 p-3 rounded-lg bg-emerald-950/20 border border-emerald-900/60 space-y-1">
+                        <span className="text-[10px] font-bold text-emerald-400 uppercase tracking-wider flex items-center gap-1">
+                          <CheckCircle2 className="w-3 h-3" />
+                          <span>3. Prescribed Solution</span>
+                        </span>
+                        <p className="font-semibold text-emerald-200 leading-relaxed">
+                          {branch.solution}
+                        </p>
+                      </div>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          )}
         </div>
       )}
 
+      {/* ADD CUSTOM BRANCH MODAL */}
+      {isModalOpen && (
+        <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4 animate-fadeIn">
+          <div className="bg-slate-900 border border-slate-800 rounded-2xl max-w-lg w-full max-h-[90vh] overflow-y-auto shadow-2xl p-6 space-y-4">
+            <div className="flex items-center justify-between border-b border-slate-800 pb-3">
+              <div className="flex items-center gap-2">
+                <GitBranch className="w-5 h-5 text-cyan-400" />
+                <h3 className="text-base font-bold text-white">Add Custom Decision Branch</h3>
+              </div>
+              <button
+                onClick={() => setIsModalOpen(false)}
+                className="p-1.5 rounded-lg bg-slate-950 text-slate-400 hover:text-white"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            <form onSubmit={handleSaveCustomBranch} className="space-y-3.5 text-xs">
+              {/* Problem Selection */}
+              <div>
+                <label className="font-semibold text-slate-300 block mb-1">Target Problem</label>
+                <select
+                  value={formProblemId}
+                  onChange={(e) => setFormProblemId(e.target.value)}
+                  className="w-full px-3 py-2 rounded-lg bg-slate-950 border border-slate-800 text-white focus:outline-none focus:border-cyan-500"
+                >
+                  {treeData.map((prob) => (
+                    <option key={prob.id} value={prob.id}>
+                      {prob.problem}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              {/* Triage Level */}
+              <div>
+                <label className="font-semibold text-slate-300 block mb-1">Triage Level</label>
+                <select
+                  value={formLevel}
+                  onChange={(e) => setFormLevel(e.target.value as FaultLevel)}
+                  className="w-full px-3 py-2 rounded-lg bg-slate-950 border border-slate-800 text-white focus:outline-none focus:border-cyan-500"
+                >
+                  <option value="Level 1 - Small">Level 1 - Small (Cleaning / Zero-cost check)</option>
+                  <option value="Level 2 - Medium">Level 2 - Medium (Module / Sub-board replacement)</option>
+                  <option value="Level 3 - Big (Chip-Level)">Level 3 - Big (Chip-Level / Multimeter GR / Reballing)</option>
+                </select>
+              </div>
+
+              {/* Condition */}
+              <div>
+                <label className="font-semibold text-slate-300 block mb-1">
+                  Trigger Condition / Symptom <span className="text-rose-400">*</span>
+                </label>
+                <input
+                  type="text"
+                  required
+                  value={formCondition}
+                  onChange={(e) => setFormCondition(e.target.value)}
+                  placeholder="e.g. Current hangs at 0.045A upon power press"
+                  className="w-full px-3 py-2 rounded-lg bg-slate-950 border border-slate-800 text-white focus:outline-none focus:border-cyan-500"
+                />
+              </div>
+
+              {/* Diagnostic Check */}
+              <div>
+                <label className="font-semibold text-slate-300 block mb-1">
+                  Diagnostic Check to Perform
+                </label>
+                <textarea
+                  rows={2}
+                  value={formCheck}
+                  onChange={(e) => setFormCheck(e.target.value)}
+                  placeholder="e.g. Probe 32.768kHz sleep crystal and PMIC buck coil inductors in diode mode."
+                  className="w-full px-3 py-2 rounded-lg bg-slate-950 border border-slate-800 text-white focus:outline-none focus:border-cyan-500"
+                />
+              </div>
+
+              {/* Solution */}
+              <div>
+                <label className="font-semibold text-slate-300 block mb-1">
+                  Prescribed Repair Solution <span className="text-rose-400">*</span>
+                </label>
+                <textarea
+                  rows={2}
+                  required
+                  value={formSolution}
+                  onChange={(e) => setFormSolution(e.target.value)}
+                  placeholder="e.g. Replace defective crystal or replace secondary PMIC (PM6150 / PMI632)."
+                  className="w-full px-3 py-2 rounded-lg bg-slate-950 border border-slate-800 text-white focus:outline-none focus:border-cyan-500"
+                />
+              </div>
+
+              {/* Key Line or Part */}
+              <div>
+                <label className="font-semibold text-slate-300 block mb-1">
+                  Key Line / IC Name / Test Point
+                </label>
+                <input
+                  type="text"
+                  value={formKeyLine}
+                  onChange={(e) => setFormKeyLine(e.target.value)}
+                  placeholder="e.g. VPH_PWR / 32.768kHz / PMI632 / BAT_ID"
+                  className="w-full px-3 py-2 rounded-lg bg-slate-950 border border-slate-800 text-cyan-300 font-mono focus:outline-none focus:border-cyan-500"
+                />
+              </div>
+
+              {/* Modal Actions */}
+              <div className="flex items-center justify-end gap-2 pt-2 border-t border-slate-800">
+                <button
+                  type="button"
+                  onClick={() => setIsModalOpen(false)}
+                  className="px-4 py-2 rounded-lg bg-slate-950 border border-slate-800 text-slate-300 hover:text-white"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  className="px-5 py-2 rounded-lg bg-cyan-600 hover:bg-cyan-500 text-white font-bold transition shadow"
+                >
+                  Add Decision Branch
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
     </div>
   );
 };
